@@ -1,0 +1,9 @@
+{
+  "name": "folio-workbench",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Local-first Chinese resume editor with revision history and A4 layout",
+  "type": "module",
+  "engines": {"node": ">=22.17.0"},
+  "scripts": {"start": "node server.mjs", "test": "node --test"}
+}

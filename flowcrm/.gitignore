@@ -1,0 +1,8 @@
+data/
+*.sqlite
+*.sqlite-*
+node_modules/
+coverage/
+.env
+.DS_Store
+*.log

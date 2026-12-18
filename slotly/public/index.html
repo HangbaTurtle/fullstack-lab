@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f8f7f4">
+  <title>预约时间 · Slotly 约时</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="nav">
+      <a class="brand" href="#book" aria-label="Slotly 约时首页"><img src="/mark.svg" width="35" height="35" alt="">Slotly</a>
+      <nav aria-label="页面">
+        <a href="#book" id="nav-book">预约时间</a>
+        <a href="#mine" id="nav-mine">我的预约</a>
+      </nav>
+      <a class="admin-link" href="#host" id="nav-host"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h18v14H3zm5 0V3h8v4M3 13h18m-10-1v2h2v-2"/></svg><span>主理人<span class="wide">工作台</span></span></a>
+    </div>
+  </header>
+  <main id="main" aria-live="polite"><div class="loading">正在读取日程…</div></main>
+  <footer><span>Slotly · 约时</span><span>本机演示　角色可自由切换　请使用虚构信息</span></footer>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

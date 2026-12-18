@@ -1,0 +1,12 @@
+{
+  "name": "pulse-local-surveys",
+  "version": "1.0.0",
+  "description": "本地问卷工作台，支持版本化发布、答卷分析与导出",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22.17" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  }
+}

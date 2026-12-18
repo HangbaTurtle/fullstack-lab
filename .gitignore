@@ -1,0 +1,15 @@
+**/data/
+**/*.sqlite*
+**/*.db
+**/*.db-*
+**/node_modules/
+**/.env*
+*.log
+*.zip
+.DS_Store
+Thumbs.db
+demo/
+*.tar
+playwright-report/
+test-results/
+.local/
