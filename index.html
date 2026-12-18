@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="五个独立实现的全栈项目，在线操作设计案例，了解代码背后的工程取舍。">
+<title>Fullstack Lab · 全栈开发作品集</title>
+<link rel="icon" type="image/svg+xml" href="./lab.svg">
+<link rel="stylesheet" href="./style.css">
+<script defer src="./main.js"></script>
+</head>
+<body>
+<header><a class="brand" href="#projects"><img src="./lab.svg" width="34" height="34" alt="">Fullstack Lab</a>
+<nav><a href="#sync">预约联动</a><a href="#notes">设计笔记</a><button id="openRef">参考项目</button></nav></header>
+<main>
+<section id="projects">
+  <div class="intro"><div><h1>全栈开发作品集<span>.</span></h1>
+  <p>五个开源产品的核心流程复现与改造。选择一个项目试用，或<a href="#sync">体验预约转商机</a>。</p></div></div>
+  <div class="workspace">
+    <div id="pick" aria-label="选择项目"></div>
+    <div class="canvas">
+      <div id="stage"></div>
+      <div class="caption"><span id="message" role="status"></span>
+        <button id="restart" title="恢复当前案例的初始状态"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4v7h7M4 10a8.5 8.5 0 1 1 1 7"/></svg>重置示例</button>
+      </div>
+    </div>
+  </div>
+  <div id="caseInfo"></div>
+</section>
+<section id="sync" aria-labelledby="syncTitle">
+  <div class="notes-head"><h2 id="syncTitle">预约转商机</h2><span>Slotly × FlowCRM</span></div>
+  <h3>客户取消了会谈，已经签下的项目怎么办？</h3>
+  <p>用一笔模拟预约走完导入、改期、成交和取消。两个应用各自保存数据，点击同步后，日历的变化才会进入销售看板。</p>
+  <div id="pair"></div>
+  <div class="syncTools">
+    <span id="hint" role="status"></span>
+    <button id="again">重新体验</button>
+  </div>
+  <a href="https://github.com/HangbaTurtle/fullstack-lab/blob/main/integration/appointments.test.mjs" target="_blank" rel="noopener noreferrer">查看后端联动测试</a>
+</section>
+<section id="notes"><div class="notes-head"><h2>设计笔记</h2><span id="noteTitle"></span></div><div id="details"></div></section>
+</main>
+<dialog id="refs"><div class="between"><h2>参考项目</h2><button id="closeRef" aria-label="关闭">×</button></div>
+<p>以下链接指向原作者的 GitHub 仓库。本作品集独立实现选定的业务流程，未复制原项目代码或品牌素材。</p>
+<div id="links"></div></dialog>
+<footer><a href="https://github.com/HangbaTurtle/fullstack-lab" target="_blank" rel="noopener noreferrer">GitHub 源码</a><span>Node.js &nbsp; / &nbsp; SQLite &nbsp; / &nbsp; JavaScript</span></footer>
+</body></html>
