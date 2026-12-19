@@ -15,10 +15,11 @@
 <main>
 <section id="projects">
   <div class="intro"><div><h1>全栈开发作品集<span>.</span></h1>
-  <p>五个开源产品的核心流程复现与改造。选择一个项目试用，或<a href="#sync">体验预约转商机</a>。</p></div></div>
+  <p>挑一个案例，先猜结果，再用两三步验证。这里使用虚构数据，操作只在本页生效。也可以<a href="#sync">体验预约转商机</a>。</p></div></div>
   <div class="workspace">
     <div id="pick" aria-label="选择项目"></div>
     <div class="canvas">
+      <div class="replay"><span>模拟演示</span><strong id="progress"></strong><a href="#notes">讲解与练习 ↓</a></div>
       <div id="stage"></div>
       <div class="caption"><span id="message" role="status"></span>
         <button id="restart" title="恢复当前案例的初始状态"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4v7h7M4 10a8.5 8.5 0 1 1 1 7"/></svg>重置示例</button>
@@ -30,18 +31,18 @@
 <section id="sync" aria-labelledby="syncTitle">
   <div class="notes-head"><h2 id="syncTitle">预约转商机</h2><span>Slotly × FlowCRM</span></div>
   <h3>客户取消了会谈，已经签下的项目怎么办？</h3>
-  <p>用一笔模拟预约走完导入、改期、成交和取消。两个应用各自保存数据，点击同步后，日历的变化才会进入销售看板。</p>
+  <p>先同步，再把会谈改到周四。暂时别点同步，看看两张卡片上的日期。同步改期后确认成交，再取消会谈并同步一次，观察哪条记录消失了。</p>
   <div id="pair"></div>
   <div class="syncTools">
     <span id="hint" role="status"></span>
     <button id="again">重新体验</button>
   </div>
-  <a href="https://github.com/HangbaTurtle/fullstack-lab/blob/main/integration/appointments.test.mjs" target="_blank" rel="noopener noreferrer">查看后端联动测试</a>
+  <a href="https://github.com/HangbaTurtle/fullstack-lab/blob/main/integration/appointments.test.mjs" target="_blank" rel="noopener noreferrer">查看原仓库联动测试</a>
 </section>
 <section id="notes"><div class="notes-head"><h2>设计笔记</h2><span id="noteTitle"></span></div><div id="details"></div></section>
 </main>
 <dialog id="refs"><div class="between"><h2>参考项目</h2><button id="closeRef" aria-label="关闭">×</button></div>
 <p>以下链接指向原作者的 GitHub 仓库。本作品集独立实现选定的业务流程，未复制原项目代码或品牌素材。</p>
 <div id="links"></div></dialog>
-<footer><a href="https://github.com/HangbaTurtle/fullstack-lab" target="_blank" rel="noopener noreferrer">GitHub 源码</a><span>Node.js &nbsp; / &nbsp; SQLite &nbsp; / &nbsp; JavaScript</span></footer>
+<footer><a href="https://github.com/HangbaTurtle/fullstack-lab" target="_blank" rel="noopener noreferrer">原仓库源码</a><span>Node.js &nbsp; / &nbsp; SQLite &nbsp; / &nbsp; JavaScript</span></footer>
 </body></html>
