@@ -57,6 +57,14 @@ export function validateForm(input, strict = true) {
       requireValue(!strict || new Set(out.options).size === out.options.length,
         label + '有重复选项', 400, i);
     }
+    if (Object.hasOwn(q,'showIf')) {
+      const rule=q.showIf;
+      requireValue(plain(rule) && Object.keys(rule).length===2 &&
+        Number.isInteger(rule.below) && rule.below>=2 && rule.below<=5 &&
+        input.questions.slice(0,i).some(parent=>parent.id===rule.source && parent.type==='rating'),
+        label + '的显示条件须引用前面的五星评分，阈值为 2 至 5 星',400,i);
+      out.showIf={source:rule.source,below:rule.below};
+    }
     return out;
   });
   return { title, description, thanks, palette:input.palette, questions };
@@ -66,8 +74,8 @@ export function filled(value) {
   return value !== null && value !== undefined &&
     (Array.isArray(value) ? value.length > 0 : typeof value !== 'string' || value.trim() !== '');
 }
-export function answerValue(q, value, index) {
-  const label = `第 ${index + 1} 题`;
+export function answerValue(q, value, index, position = index + 1) {
+  const label = `第 ${position} 题`;
   if (value === undefined || value === null || value === '' ||
       (q.type === 'multi' && Array.isArray(value) && !value.length) ||
       (q.type === 'text' && typeof value === 'string' && !value.trim())) {
@@ -87,12 +95,27 @@ export function answerValue(q, value, index) {
   requireValue(valid, label + '的回答不符合题型要求', 400, index);
   return value;
 }
+// Earlier-only dependencies make a single forward pass sufficient, even for nested follow-ups.
+export function visibleIds(questions, answers) {
+  const visible=new Set();
+  for (const {id,showIf:rule} of questions) {
+    if (!rule || (visible.has(rule.source) && Number.isInteger(answers[rule.source]) &&
+      answers[rule.source]>=1 && answers[rule.source]<rule.below)) visible.add(id);
+  }
+  return visible;
+}
+
 export function validateAnswers(content, answers) {
   requireValue(plain(answers), '答卷格式不正确');
   const ids = new Set(content.questions.map(q => q.id));
   requireValue(Object.keys(answers).every(id => ids.has(id)), '答卷包含当前版本以外的问题');
+  const visible=visibleIds(content.questions,answers);
   const out = {};
   content.questions.forEach((q, i) => {
+    if (!visible.has(q.id)) {
+      requireValue(!Object.hasOwn(answers,q.id),'答卷包含未展示题目的回答',400,i);
+      return;
+    }
     const value = answerValue(q, answers[q.id], i);
     if (value !== undefined) out[q.id] = value;
   });

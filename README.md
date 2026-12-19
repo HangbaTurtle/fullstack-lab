@@ -4,13 +4,13 @@
 
 客户取消预约后，已经签下的项目怎么办？在这套工作室工具里，日历管理会谈，CRM 管理成交。两个应用通过预约 ID 和版本号同步，同一个预约重复导入不会多建商机，取消会谈也不会把已成交项目改回跟进中。
 
-五个应用都用 Node.js、SQLite 和浏览器原生 JavaScript 独立实现，分别借鉴开源产品的一组核心流程。仓库内含后端、前端、数据库初始化、103 项测试以及配套的源码导读。示例数据均为虚构。
+五个应用都用 Node.js、SQLite 和浏览器原生 JavaScript 独立实现，分别借鉴开源产品的一组核心流程。仓库内含后端、前端、数据库初始化、165 项测试以及配套的源码导读。示例数据均为虚构。
 
 ## 先看结果
 
 **在线演示**　打开[作品集](https://hangbaturtle.github.io/fullstack-lab/)，点击各项目试用。数据保存在当前页面，刷新后重置。想验证数据库持久化、并发冲突和跨服务同步，请运行本地版。
 
-**Windows**　解压后进入本目录，双击 `start.cmd`。本机需有 [Node.js](https://nodejs.org/) 22.17 或更新版本。本套件在 Windows、Node.js 22.17.1 下验证，不需要安装 npm 依赖或数据库服务。看到 SQLite 的 ExperimentalWarning 后仍可正常启动。
+**Windows**　解压后进入本目录，双击 `start.cmd`。本机需有 [Node.js](https://nodejs.org/) 22.17 或更新版本。不需要安装 npm 依赖或数据库服务。看到 SQLite 的 ExperimentalWarning 后仍可正常启动。
 
 **通用命令**　已下载并解压源码时，在项目根目录执行最后两行。
 
@@ -27,15 +27,15 @@ node launch.mjs --open
 
 ## 五个项目怎么选
 
-| 点击进入本机应用 | 原型与原仓库约略星数 | 用它练什么 | 代码与实验 |
+| 点击进入本机应用 | 参考项目 | 用它练什么 | 代码与实验 |
 |---|---|---|---|
-| [FlowCRM](http://127.0.0.1:4173/) | [Twenty](https://github.com/twentyhq/twenty) · 62.4k | 客户、商机、跟进任务的多视图和冲突处理 | [操作手册](flowcrm/README.md) · [设计实验](flowcrm/LEARN.md) |
-| [Slotly](http://127.0.0.1:4174/) | [Cal.diy](https://github.com/calcom/cal.diy) · 50.9k | 时区、区间冲突、并发写和每日接待预算 | [操作手册](slotly/README.md) · [设计实验](slotly/LEARN.md) |
-| [Pulse](http://127.0.0.1:4175/) | [Formbricks](https://github.com/formbricks/formbricks) · 13.4k | 动态表单、不可变发布版本和统计口径 | [操作手册](pulse/README.md) · [设计实验](pulse/LEARN.md) |
-| [Orbit](http://127.0.0.1:4176/) | [Dub](https://github.com/dubinc/dub.link) · 25.3k | 短链跳转、批量事务、渠道聚合 | [操作手册](orbit/README.md) · [设计实验](orbit/LEARN.md) |
-| [Folio](http://127.0.0.1:4177/) | [Reactive Resume](https://github.com/reactive-resume/reactive-resume) · 46.7k | 编辑器、自动保存、历史版本、岗位关键词定位 | [操作手册](folio/README.md) · [设计实验](folio/LEARN.md) |
+| [FlowCRM](http://127.0.0.1:4173/) | [Twenty](https://github.com/twentyhq/twenty) | 客户、商机、跟进任务的多视图和冲突处理 | [操作手册](flowcrm/README.md) · [设计实验](flowcrm/LEARN.md) |
+| [Slotly](http://127.0.0.1:4174/) | [Cal.diy](https://github.com/calcom/cal.diy) | 时区、区间冲突、并发写和每日接待预算 | [操作手册](slotly/README.md) · [设计实验](slotly/LEARN.md) |
+| [Pulse](http://127.0.0.1:4175/) | [Formbricks](https://github.com/formbricks/formbricks) | 动态表单、不可变发布版本和统计口径 | [操作手册](pulse/README.md) · [设计实验](pulse/LEARN.md) |
+| [Orbit](http://127.0.0.1:4176/) | [Dub](https://github.com/dubinc/dub.link) | 短链跳转、批量事务、渠道聚合 | [操作手册](orbit/README.md) · [设计实验](orbit/LEARN.md) |
+| [Folio](http://127.0.0.1:4177/) | [Reactive Resume](https://github.com/reactive-resume/reactive-resume) | 编辑器、自动保存、历史版本、岗位关键词定位 | [操作手册](folio/README.md) · [设计实验](folio/LEARN.md) |
 
-表中 Star 属于各自的上游仓库，检索日期为 2026-12-19。原作的代码入口见 [原作源码导读](原作源码导读.md)，准备对外展示时阅读 [展示与改造指南](展示与改造指南.md)。复验范围见 [验收记录](验收记录.md)。
+原作的代码入口见 [原作源码导读](原作源码导读.md)，准备对外展示时阅读 [展示与改造指南](展示与改造指南.md)。复验范围见 [验收记录](验收记录.md)。
 
 ## 最值得先做的演示
 
@@ -56,9 +56,11 @@ node check.mjs
 node verify-assets.mjs
 node launch.mjs --smoke
 node slotly/tools/race.mjs
+node build-demo.mjs
+node verify-sources.mjs
 ```
 
-第一条依次执行五个子项目和集成测试。第二条用独立临时目录验证脚本、静态资源、模块依赖及入口 API。第三条在默认端口启动六个首页并自动退出，运行前先关闭已启动的套件。第四条以多个数据库连接进行抢约实验。其余命令请在子项目的 README 中查看。
+第一条依次执行五个子项目和集成测试。第二条用独立临时目录验证脚本、静态资源、模块依赖及入口 API。第三条在默认端口启动六个首页并自动退出，运行前先关闭已启动的套件。第四条以多个数据库连接进行抢约实验。最后两条生成独立演示页并核对上游源码索引、本地链接和展示页脚本。
 
 ## 发布范围
 

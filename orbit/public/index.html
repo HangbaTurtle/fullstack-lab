@@ -15,7 +15,7 @@
       <a href="#home" class="brand"><img src="/icon.svg" alt="" width="35" height="35">Orbit</a>
       <nav id="tabs" aria-label="主导航"></nav>
       <div class="flex actions">
-        <a id="csv" class="btn" href="/api/visits.csv" aria-label="导出访问记录为 CSV" title="导出当前范围的访问记录"></a>
+        <a id="csv" class="btn" aria-disabled="true" aria-label="导出访问记录为 CSV" title="导出当前范围的访问明细，含标题、渠道名和来源域名"></a>
         <button class="primary" id="create" data-action="new"></button>
       </div>
     </div>
@@ -24,6 +24,7 @@
     <section class="toolbar">
       <div><h1 id="title">访问概览</h1><div id="caption">正在读取数据…</div></div>
       <div class="filters flex">
+        <label class="bot-filter"><input type="checkbox" id="excludeBots">排除机器人</label>
         <select aria-label="选择数据范围" id="scope">
           <option value="all">全部数据</option>
           <option value="live">仅看实测</option>

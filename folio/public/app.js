@@ -12,18 +12,32 @@ const mobile=matchMedia('(max-width: 830px)');
 const base='/api/resumes';
 const draftKey='folio.working.v1';
 const storage={
+  raw(key){try{return sessionStorage.getItem(key);}catch{return null;}},
   get(key){try{return JSON.parse(sessionStorage.getItem(key));}catch{return null;}},
   set(key,value){try{sessionStorage.setItem(key,JSON.stringify(value));}catch{}},
   remove(key){try{sessionStorage.removeItem(key);}catch{}}
 };
 const queue=new SaveQueue(async(id,version,doc)=>{
   validate(doc);
-  return request(base+'/'+id,'PUT',{version,document:doc});
+  const path=base+'/'+id;
+  try {return await request(path,'PUT',{version,document:doc});}
+  catch(error) {
+    // A lost response can follow a successful commit. Never replay the PUT blindly.
+    if(error.status && error.status<500) throw error;
+    const current=await request(path).catch(err=>{
+      if(err.status===404) throw err;
+      throw error;
+    });
+    if(current.id===id && current.version===version+1 &&
+       JSON.stringify(current.document)===JSON.stringify(doc)) return current;
+    if(current.version!==version) throw Object.assign(new Error('保存结果与当前版本不一致'),{status:409});
+    throw error;
+  }
 },syncStatus);
 const state={
   panel:'content',expanded:new Set(['identity']),terms:'',
   undo:[],redo:[],inputKey:null,inputTime:0,zoom:0,scale:1,
-  preview:false,rows:[],loading:false,layoutError:false
+  preview:false,rows:[],loading:false,blocked:false,layoutError:false
 };
 const doc=()=>queue.row.document;
 let toastTimer, frame, screenGeneration=0, inspected=null;
@@ -64,6 +78,7 @@ function syncStatus() {
   status.className=failure?'error':'';
   const caption=!row.id?'暂无简历':failure?'保存失败':queue.flight?'保存中':queue.dirty?'待保存':'已保存';
   status.innerHTML=icon(failure?'alert':'saved')+'<span>'+caption+'</span>';
+  status.setAttribute('aria-label',caption+'，点击立即保存');
   status.title=caption+(row.id?' · 本机 SQLite · v'+row.version:'');
   $('#title').textContent=doc()?.title || '我的简历';
   banner.hidden=!failure;
@@ -113,14 +128,17 @@ function setPreview(on) {
 new ResizeObserver(()=>{state.scale=rescale(state.zoom)||state.scale;}).observe(viewport);
 mobile.addEventListener('change',()=>setPreview(false));
 
-function display(row,announce=false) {
+function display(row,announce=false,recovery=null) {
   if (row) validate(row.document);
   queue.bind(row||{id:null,version:0,document:null});
   state.expanded=new Set(['identity']);
   state.undo=[];state.redo=[];state.inputKey=null;
   state.terms='';state.zoom=0;
   storage.set('folio.selected',row?.id);
-  syncStatus();
+  if(recovery) {
+    if(recovery==='stale') queue.failure=Object.assign(new Error('旧稿与当前版本不一致'),{status:409});
+    queue.touch();
+  } else syncStatus();
   viewport.scrollTo(0,0);
   setPreview(false);
   paint();
@@ -128,26 +146,51 @@ function display(row,announce=false) {
   if(announce) toast('已打开 '+row.document.title);
 }
 
+function parseDraft(raw) {
+  const draft=JSON.parse(raw);
+  if(typeof draft?.id!=='string' || !/^[a-f0-9-]{36}$/.test(draft.id) ||
+     !Number.isSafeInteger(draft.version) || draft.version<1) throw new Error('暂存信息不完整');
+  validate(draft.document);
+  return draft;
+}
 async function boot(restore=true) {
+  const raw=restore ? storage.raw(draftKey) : null;
+  let draft;
+  if(raw!==null) {
+    try {draft=parseDraft(raw);}
+    catch {throw new Error('暂存内容无法自动载入，请先下载原文并检查格式或字数');}
+  }
   const list=await request(base);
-  const draft=restore ? storage.get(draftKey) : null;
   const last=draft?.id||storage.get('folio.selected');
   const id=list.some(x=>x.id===last)?last:list[0]?.id;
   const row=id?await request(base+'/'+id):null;
-  if (draft?.id && draft.document) {
-    try {
-      validate(draft.document);
-      if (draft.id!==row?.id || JSON.stringify(draft.document)!==JSON.stringify(row.document)) {
-        const stale=draft.id!==row?.id || draft.version!==row?.version;
-        display(draft);
-        if(stale) queue.failure=Object.assign(new Error('旧稿与当前版本不一致'),{status:409});
-        queue.touch();
-        toast('恢复了当前标签页的未保存内容');
-        return;
-      }
-    } catch {storage.remove(draftKey);}
+  if(draft && (draft.id!==row?.id || JSON.stringify(draft.document)!==JSON.stringify(row.document))) {
+    const stale=draft.id!==row?.id || draft.version!==row.version;
+    display(draft,false,stale?'stale':'resume');
+    toast('恢复了当前标签页的未保存内容');
+    return;
   }
   display(row);
+}
+
+// Do not run clean-state cleanup before a successful load or an explicit discard.
+async function initialize(restore=true) {
+  try {
+    await critical(()=>boot(restore));
+    state.blocked=false;
+  } catch(error) {
+    state.blocked=true;
+    const raw=storage.raw(draftKey);
+    const status=$('#save-state');
+    status.disabled=true;
+    status.innerHTML='载入失败';
+    $('#title').textContent='尚未打开简历';
+    body.innerHTML='<p>'+h(error.message)+'</p>'+button('retryBoot','重新载入','','primary');
+    if(raw!==null) {
+      body.innerHTML+='<p class="tip">当前标签页仍有暂存内容。请先下载到私人目录，文件可能含个人信息和隐藏模块。</p>'+
+        button('rescue','下载暂存内容','download')+button('discardDraft','放弃暂存并载入本机版');
+    }
+  }
 }
 
 function panelHead() {
@@ -273,14 +316,39 @@ function fileName(title) {
   const sanitized=title.replace(/[<>:"/\\|?*\r\n]/g,'').trim();
   return sanitized||'Folio';
 }
-function exportJSON() {
-  if(!doc()) return;
-  const url=URL.createObjectURL(new Blob([JSON.stringify(doc(),null,2)],{type:'application/json'}));
+function download(text,name,type) {
+  const url=URL.createObjectURL(new Blob([text],{type}));
   const a=document.createElement('a');
-  a.download=fileName(doc().title)+'.json';
+  a.download=name;
   a.href=url;
   a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function rescueDraft() {
+  const raw=storage.raw(draftKey);
+  if(raw===null) return;
+  let draft;
+  try {draft=parseDraft(raw);}
+  catch {download(raw,'Folio-暂存原文.txt','text/plain');return;}
+  download(JSON.stringify(draft.document,null,2),'Folio-暂存.json','application/json');
+}
+function exportJSON(demo=false) {
+  if(!doc()) return;
+  const copy=structuredClone(doc());
+  if(demo) {
+    copy.title='Folio 展示稿';
+    Object.assign(copy.identity,{name:'示例候选人',phone:'',email:'',city:'',website:''});
+    copy.sections=copy.sections.filter(section=>!section.hidden);
+  }
+  try {validate(copy);}
+  catch(error) {
+    if(demo) throw error;
+    download(JSON.stringify(copy,null,2),'Folio-待修复.txt','text/plain');
+    modal.close();
+    toast('已导出原文，修复格式或字数后才能导入');
+    return;
+  }
+  download(JSON.stringify(copy,null,2),fileName(copy.title)+'.json','application/json');
   modal.close();
 }
 function printPDF() {
@@ -316,17 +384,19 @@ function nameDialog(rename=false) {
 }
 function options() {
   const actions=(doc()?[
-    ['rename','重命名','edit'],['duplicate','创建副本','copy'],['backup','导出 JSON','download'],
+    ['rename','重命名','edit'],['duplicate','创建副本','copy'],['backup','完整备份 JSON（含隐藏模块）','download'],
+    ['backupDemo','导出展示稿 JSON','download'],
     ['text','查看可提取的纯文本','file'],['print','打印或另存为 PDF','paper']
   ]:[]).concat([['new','新建简历','plus'],['import','导入 Folio JSON','import'],['help','快捷键与帮助','help']]);
-  openDialog('简历操作','<div class="options">'+actions.map(([k,title,symbol])=>button(k,title,symbol,'menu-item')).join('')+'</div>');
+  openDialog('简历操作','<div class="options">'+actions.map(([k,title,symbol])=>button(k,title,symbol,'menu-item')).join('')+'</div>'+
+    (doc()?'<p class="tip">展示稿替换标题和姓名，移除联系方式、城市与隐藏模块。请逐项核对岗位、简介和可见经历，正文仍可能含个人信息。</p>':''));
 }
 
 function help() {
   openDialog('使用 Folio',`<div class="help">
-    <h3>编辑与预览</h3><p>点击右侧简历中的任意模块，左侧会定位到对应条目。标题栏可重命名这份简历。隐藏的模块不会打印，但会保留在 JSON 中。</p>
+    <h3>编辑与预览</h3><p>点击右侧简历中的任意模块，左侧会定位到对应条目。标题栏可重命名这份简历。隐藏的模块不会打印，完整备份会保留这些模块。</p>
     <h3>保存与恢复</h3><p>编辑会保存到本机数据库。打开「版本」对比旧稿，恢复时会创建新副本。离开前确认状态为已保存。</p>
-    <h3>导出与迁移</h3><p>选择「导出 PDF」后，在浏览器打印窗口选择另存为 PDF、A4、缩放 100%、无边距，关闭页眉页脚并启用背景图形。用「更多操作」导出 JSON，可保留可编辑文件。</p>
+    <h3>导出与迁移</h3><p>选择「导出 PDF」后，在浏览器打印窗口选择另存为 PDF、A4、缩放 100%、无边距，关闭页眉页脚并启用背景图形。完整备份包含联系方式和隐藏模块。展示稿仅清理部分字段，分享前仍需审核正文。两种 JSON 均可导入为新简历，不带历史。</p>
     <h3>快捷键</h3><p>Ctrl + S 保存　Ctrl + P 打印<br>Ctrl + Z 撤销　Ctrl + Shift + Z 重做<br>Esc 关闭窗口或退出全屏预览</p>
     <p class="tip">示例简历中的人物、公司与业绩均为虚构。请用真实经历替换。</p></div>`);
 }
@@ -348,13 +418,17 @@ async function critical(fn) {
 $('#json').addEventListener('change',async event=>{
   const file=event.target.files[0];
   event.target.value='';
-  if(!file) return;
+  if(!file || state.blocked) return;
   try {
-    if(file.size>LIMIT) throw new Error('文件超过 256 KiB');
-    let value;
-    try{value=JSON.parse(await file.text());}catch {throw new Error('无法读取文件，请检查 JSON 格式');}
-    validate(value);
-    await critical(()=>create(value));
+    await critical(async()=>{
+      if(file.size>LIMIT) throw new Error('文件超过 256 KiB');
+      let value;
+      try {
+        const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+        value=JSON.parse(text);
+      } catch {throw new Error('无法读取文件，请检查 UTF-8 编码及 JSON 格式');}
+      await create(value);
+    });
   } catch(e){warn(e);}
 });
 
@@ -429,6 +503,7 @@ async function action(act,attrs={}) {
     case 'restore': await critical(()=>create(duplicate(inspected.document,' · 版本 '+inspected.version)));break;
     case 'import': modal.close();$('#json').click();break;
     case 'backup': exportJSON();break;
+    case 'backupDemo': exportJSON(true);break;
     case 'text': openDialog('简历纯文本','<pre>'+h(plainResume(doc())||'暂无正文')+'</pre>');break;
     case 'print':
       if(!plainResume(doc()).trim()) throw new Error('请先填写简历内容');
@@ -493,13 +568,23 @@ async function action(act,attrs={}) {
       if(act==='fit') viewport.scrollTop=0;
       break;
     }
-    case 'focus': case 'toggle': setPreview(!state.preview);break;
+    case 'focus': case 'toggle':
+      setPreview(!state.preview);
+      if(state.preview) viewport.focus();
+      break;
   }
 }
 
 document.addEventListener('click',event=>{
   const target=event.target.closest('button');
   if(state.loading) return;
+  if(state.blocked) {
+    const act=target?.dataset.act;
+    if(act==='rescue') rescueDraft();
+    if(act==='retryBoot') initialize();
+    if(act==='discardDraft' && window.confirm('载入成功后将清除当前暂存。确认已另存或不再需要？')) initialize(false);
+    return;
+  }
   if(target?.dataset.panel) {
     setPreview(false);showPanel(target.dataset.panel);return;
   }
@@ -516,7 +601,11 @@ document.addEventListener('keydown',event=>{
     }
     return;
   }
-  if(event.key==='Escape' && state.preview) setPreview(false);
+  if(event.key==='Escape' && state.preview) {
+    setPreview(false);
+    $(mobile.matches?'#switch':'[data-act=focus]').focus();
+    return;
+  }
   if(!doc() || !(event.ctrlKey||event.metaKey)) return;
   const key=event.key.toLowerCase();
   if(event.target.id==='terms' && ['z','y'].includes(key)) return;
@@ -530,7 +619,4 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden && queue.dirty) queue.flush().catch(()=>{});
 });
 
-await critical(()=>boot()).catch(error=>{
-  body.innerHTML='<p>'+h(error.message)+'</p><p>确认本地服务运行后刷新此页面。</p>';
-  syncStatus();
-});
+await initialize();

@@ -139,18 +139,21 @@ export class Store {
     const {start, end, linkId, scope} = range;
     if (linkId) this.get(linkId);
     const clause = 'v.at >= ? AND v.at < ?' +
-      (scope === 'live' ? ' AND v.demo = 0' : '') + (linkId ? ' AND v.linkId = ?' : '');
+      (scope === 'live' ? ' AND v.demo = 0' : '') +
+      (range.excludeBots ? " AND v.device <> '机器人'" : '') +
+      (linkId ? ' AND v.linkId = ?' : '');
     return { clause, args: [start, end, ...(linkId ? [linkId] : [])] };
   }
 
   summary(range) {
     const {start, step, previous, buckets, end, scope} = range;
     const {clause, args} = this.filter(range);
+    // The selector needs every link, but its counts must obey the other filters.
+    const catalog = this.filter({...range,linkId:null});
     const links = this.all(
       'SELECT l.*,coalesce(t.hits,0) AS hits,coalesce(t.demoHits,0) AS demoHits,t.lastHit FROM links l LEFT JOIN ' +
-      '(SELECT linkId,count(*) AS hits,sum(demo) AS demoHits,max(at) AS lastHit FROM visits WHERE at >= ? AND at < ? ' +
-      (scope === 'live' ? ' AND demo=0' : '') +
-      ' GROUP BY linkId) t ON t.linkId=l.id ORDER BY l.createdAt DESC,l.id DESC', start, end
+      '(SELECT linkId,count(*) AS hits,sum(demo) AS demoHits,max(at) AS lastHit FROM visits v WHERE ' +
+      catalog.clause + ' GROUP BY linkId) t ON t.linkId=l.id ORDER BY l.createdAt DESC,l.id DESC', ...catalog.args
     ).map(asLink);
     const breakdown = key => this.all('SELECT v.' + key + ' AS label, count(*) AS count FROM visits v WHERE ' + clause +
         ' GROUP BY v.' + key + ' ORDER BY count DESC, label ASC', ...args);
@@ -166,7 +169,7 @@ export class Store {
     const prior = values.slice(0, buckets);
     const sum = list => list.reduce((n, v) => n + v, 0);
     return {
-      now: end-1, start, step, current, prior, total: sum(current), priorTotal: sum(prior),
+      now: end-1, start, step, scope, excludeBots:range.excludeBots, current, prior, total: sum(current), priorTotal: sum(prior),
       demoTotal: sum(links.filter(l => !range.linkId || l.id === range.linkId).map(l => l.demoHits)),
       devices, sources, links
     };

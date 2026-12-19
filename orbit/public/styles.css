@@ -47,6 +47,10 @@ button.bare.square { min-height:33px; width:33px; color:var(--muted) }
 button.bare.square:hover { color:var(--accent); background:#f1f0fd }
 button[data-action^=trash]:hover { color:#bf2944!important; background:#fff1f4!important }
 :focus-visible { outline:3px solid #9b93f9; outline-offset:2px }
+.filters { flex-wrap:wrap }
+.bot-filter { display:inline-flex; align-items:center; gap:6px; font-size:.875rem; white-space:nowrap; cursor:pointer }
+.bot-filter input { min-height:0; width:16px; height:16px; margin:0; padding:0; accent-color:var(--accent) }
+#csv[aria-disabled=true] { opacity:.55; pointer-events:none }
 .toolbar { display:flex; justify-content:space-between; align-items:center; gap:20px; margin:31px 0 24px }
 #caption { margin-top:6px; font-size:.85rem; color:var(--muted) }
 #caption span { margin-left:10px; display:inline-flex; color:#6456b1; font-size:.8rem }
@@ -229,9 +233,12 @@ input[readonly] { color:#62748a; background:var(--soft) }
   #csv { padding:8px 11px }
   #csv span { display:none }
   .filters { justify-content:space-between; gap:5px }
+  .bot-filter { order:1; flex-basis:100%; padding-top:5px }
   .filters select { font-size:.82rem; padding-inline:9px 25px; background-position:right 7px center }
   .seg button { padding:5px 8px; font-size:.82rem }
-  .filters .square { width:33px }
+  .filters .square { width:40px }
+  #trend:focus-visible { outline-offset:1px }
+  .seg button { min-height:38px }
   .panel:not(.list) { padding:18px 15px }
   .ranking.panel { padding-bottom:8px }
   .score { gap:8px }

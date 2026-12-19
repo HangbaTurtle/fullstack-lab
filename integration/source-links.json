@@ -1,0 +1,152 @@
+[
+  {
+    "repository_full_name": "twentyhq/twenty",
+    "ref": "f2ac912a8ba38428d3a5f9302593ad0e8a0966b4",
+    "path": "packages/twenty-server/src/modules/opportunity/standard-objects/opportunity.workspace-entity.ts",
+    "start_line": 18,
+    "end_line": 28,
+    "blob": "db6fe5d91c476c5e10d24c6957e21ea5a9d4b629",
+    "lines": 11,
+    "url": "https://github.com/twentyhq/twenty/blob/f2ac912a8ba38428d3a5f9302593ad0e8a0966b4/packages/twenty-server/src/modules/opportunity/standard-objects/opportunity.workspace-entity.ts#L18-L28"
+  },
+  {
+    "repository_full_name": "twentyhq/twenty",
+    "ref": "f2ac912a8ba38428d3a5f9302593ad0e8a0966b4",
+    "path": "packages/twenty-server/src/modules/task/standard-objects/task-target.workspace-entity.ts",
+    "start_line": 9,
+    "end_line": 17,
+    "blob": "9abf404a23ac4871d523123c1977b122812d5f0b",
+    "lines": 9,
+    "url": "https://github.com/twentyhq/twenty/blob/f2ac912a8ba38428d3a5f9302593ad0e8a0966b4/packages/twenty-server/src/modules/task/standard-objects/task-target.workspace-entity.ts#L9-L17"
+  },
+  {
+    "repository_full_name": "calcom/cal.diy",
+    "ref": "ae027bb70e694e2d2c44569f398d6cbcee0389b1",
+    "path": "apps/api/v2/src/modules/slots/slots-2024-09-04/services/slots.service.ts",
+    "start_line": 59,
+    "end_line": 95,
+    "blob": "3daedcbf98250d08c73ef00b8904524ef46df171",
+    "lines": 37,
+    "url": "https://github.com/calcom/cal.diy/blob/ae027bb70e694e2d2c44569f398d6cbcee0389b1/apps/api/v2/src/modules/slots/slots-2024-09-04/services/slots.service.ts#L59-L95"
+  },
+  {
+    "repository_full_name": "calcom/cal.diy",
+    "ref": "ae027bb70e694e2d2c44569f398d6cbcee0389b1",
+    "path": "apps/api/v2/src/modules/slots/slots-2024-09-04/services/slots-output.service.ts",
+    "start_line": 26,
+    "end_line": 73,
+    "blob": "521b5531de4a8bed3c846e3c7b685213a8e8b1fa",
+    "lines": 48,
+    "url": "https://github.com/calcom/cal.diy/blob/ae027bb70e694e2d2c44569f398d6cbcee0389b1/apps/api/v2/src/modules/slots/slots-2024-09-04/services/slots-output.service.ts#L26-L73"
+  },
+  {
+    "repository_full_name": "formbricks/formbricks",
+    "ref": "3006cd00f21606cdd2585bb57c6036fe46e2dd5f",
+    "path": "packages/surveys/src/lib/api-client.ts",
+    "start_line": 77,
+    "end_line": 91,
+    "blob": "28a4595745ae146d36fa502ab5c52e2d61adc123",
+    "lines": 15,
+    "url": "https://github.com/formbricks/formbricks/blob/3006cd00f21606cdd2585bb57c6036fe46e2dd5f/packages/surveys/src/lib/api-client.ts#L77-L91"
+  },
+  {
+    "repository_full_name": "formbricks/formbricks",
+    "ref": "3006cd00f21606cdd2585bb57c6036fe46e2dd5f",
+    "path": "apps/web/app/api/v2/client/[workspaceId]/responses/lib/response.ts",
+    "start_line": 82,
+    "end_line": 138,
+    "blob": "fbe341fb394354babe907a61c9c1cb4ca1c9d19e",
+    "lines": 57,
+    "url": "https://github.com/formbricks/formbricks/blob/3006cd00f21606cdd2585bb57c6036fe46e2dd5f/apps/web/app/api/v2/client/%5BworkspaceId%5D/responses/lib/response.ts#L82-L138"
+  },
+  {
+    "repository_full_name": "dubinc/dub.link",
+    "ref": "d491d094ff6d0285916338ce9df27a21690df4e8",
+    "path": "apps/web/lib/middleware/link.ts",
+    "start_line": 268,
+    "end_line": 296,
+    "blob": "3f62dfff652b62b26db088b26186cb477b3fc3d9",
+    "lines": 29,
+    "url": "https://github.com/dubinc/dub.link/blob/d491d094ff6d0285916338ce9df27a21690df4e8/apps/web/lib/middleware/link.ts#L268-L296"
+  },
+  {
+    "repository_full_name": "dubinc/dub.link",
+    "ref": "d491d094ff6d0285916338ce9df27a21690df4e8",
+    "path": "apps/web/lib/tinybird/record-click.ts",
+    "start_line": 49,
+    "end_line": 92,
+    "blob": "a97413b7b3bef2056a0207fa217e55780640c61f",
+    "lines": 44,
+    "url": "https://github.com/dubinc/dub.link/blob/d491d094ff6d0285916338ce9df27a21690df4e8/apps/web/lib/tinybird/record-click.ts#L49-L92"
+  },
+  {
+    "repository_full_name": "reactive-resume/reactive-resume",
+    "ref": "0d44d18061487c6138e8aa2365212b64f58ab83c",
+    "path": "packages/api/src/features/resume/crud.ts",
+    "start_line": 146,
+    "end_line": 174,
+    "blob": "abceffcaafe4a3fd1da9245d2540b7bdf9872c0a",
+    "lines": 29,
+    "url": "https://github.com/reactive-resume/reactive-resume/blob/0d44d18061487c6138e8aa2365212b64f58ab83c/packages/api/src/features/resume/crud.ts#L146-L174"
+  },
+  {
+    "repository_full_name": "reactive-resume/reactive-resume",
+    "ref": "0d44d18061487c6138e8aa2365212b64f58ab83c",
+    "path": "packages/api/src/features/resume/service.ts",
+    "start_line": 102,
+    "end_line": 106,
+    "blob": "6dd6e959b6866cfcb4289f1cd94e2debb063db0d",
+    "lines": 5,
+    "url": "https://github.com/reactive-resume/reactive-resume/blob/0d44d18061487c6138e8aa2365212b64f58ab83c/packages/api/src/features/resume/service.ts#L102-L106"
+  },
+  {
+    "repository_full_name": "twentyhq/twenty",
+    "ref": "f2ac912a8ba38428d3a5f9302593ad0e8a0966b4",
+    "path": "packages/twenty-server/src/modules/opportunity/standard-objects/opportunity.workspace-entity.ts",
+    "start_line": 28,
+    "end_line": 36,
+    "blob": "db6fe5d91c476c5e10d24c6957e21ea5a9d4b629",
+    "lines": 9,
+    "url": "https://github.com/twentyhq/twenty/blob/f2ac912a8ba38428d3a5f9302593ad0e8a0966b4/packages/twenty-server/src/modules/opportunity/standard-objects/opportunity.workspace-entity.ts#L28-L36"
+  },
+  {
+    "repository_full_name": "calcom/cal.diy",
+    "ref": "ae027bb70e694e2d2c44569f398d6cbcee0389b1",
+    "path": "apps/api/v2/src/modules/slots/slots-2024-09-04/services/slots.service.ts",
+    "start_line": 133,
+    "end_line": 169,
+    "blob": "3daedcbf98250d08c73ef00b8904524ef46df171",
+    "lines": 37,
+    "url": "https://github.com/calcom/cal.diy/blob/ae027bb70e694e2d2c44569f398d6cbcee0389b1/apps/api/v2/src/modules/slots/slots-2024-09-04/services/slots.service.ts#L133-L169"
+  },
+  {
+    "repository_full_name": "formbricks/formbricks",
+    "ref": "3006cd00f21606cdd2585bb57c6036fe46e2dd5f",
+    "path": "apps/web/lib/response/not-shown-answers.ts",
+    "start_line": 28,
+    "end_line": 40,
+    "blob": "b6189bc038d758619fb8f1dd1f813c67ab64e51b",
+    "lines": 13,
+    "url": "https://github.com/formbricks/formbricks/blob/3006cd00f21606cdd2585bb57c6036fe46e2dd5f/apps/web/lib/response/not-shown-answers.ts#L28-L40"
+  },
+  {
+    "repository_full_name": "dubinc/dub.link",
+    "ref": "d491d094ff6d0285916338ce9df27a21690df4e8",
+    "path": "apps/web/lib/middleware/link.ts",
+    "start_line": 235,
+    "end_line": 258,
+    "blob": "3f62dfff652b62b26db088b26186cb477b3fc3d9",
+    "lines": 24,
+    "url": "https://github.com/dubinc/dub.link/blob/d491d094ff6d0285916338ce9df27a21690df4e8/apps/web/lib/middleware/link.ts#L235-L258"
+  },
+  {
+    "repository_full_name": "reactive-resume/reactive-resume",
+    "ref": "0d44d18061487c6138e8aa2365212b64f58ab83c",
+    "path": "packages/api/src/features/resume/service.ts",
+    "start_line": 515,
+    "end_line": 537,
+    "blob": "6dd6e959b6866cfcb4289f1cd94e2debb063db0d",
+    "lines": 23,
+    "url": "https://github.com/reactive-resume/reactive-resume/blob/0d44d18061487c6138e8aa2365212b64f58ab83c/packages/api/src/features/resume/service.ts#L515-L537"
+  }
+]

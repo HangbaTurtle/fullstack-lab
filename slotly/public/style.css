@@ -84,7 +84,7 @@ footer {display:flex;align-items:center;justify-content:space-between;color:var(
 .person span {font-size:.87rem;color:var(--muted)}
 .service {padding:28px 9% 22px}
 .select-wrap,.native {position:relative;gap:8px;border-radius:8px;max-width:100%;width:max-content}
-.select-wrap select {position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.select-wrap select {appearance:none;overflow:hidden;min-width:0;padding:0;border:0;position:absolute;inset:0;width:100%;height:100%;opacity:0}
 .select-wrap:hover {color:var(--brand)}
 .heading h2 {font-size:1.47rem}
 .heading svg {border:1px solid var(--line);border-radius:8px;padding:2px;width:24px;height:24px}
@@ -317,7 +317,7 @@ dialog p {margin:15px 0 23px}
 @media(max-width:370px) {
   .slots {grid-template-columns:1fr 1fr}
   .month,.times,.manager,.edit-panel,.save {padding:14px}
-  nav a {font-size:.86rem}
+  nav a {font-size:.86rem;white-space:nowrap}
   nav {gap:10px}
   .admin-link svg {display:none}
   .cal {gap:3px}

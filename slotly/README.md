@@ -79,7 +79,7 @@ node server.mjs
 | 请求 | 参数或行为 |
 | --- | --- |
 | `GET /api/availability` | 可传 `service=design`、`zone=Asia/Shanghai`。改期时附 `moving={token}`，排除自身占用 |
-| `POST /api/bookings` | `service`、`start`、`zone`、`name`、`email` 及可选 `note`，创建成功返回 201 |
+| `POST /api/bookings` | `service`、`start`、`zone`、`name`、`email` 及可选 `note`、`requestId`。新建返回 201，同键同内容重试返回 200 和 `replayed: true` |
 | `GET /api/bookings/{token}` | 详情与历史 |
 | `PATCH /api/bookings/{token}` | 改期传 `action=move`、`version`、`start`、`zone`。取消传 `action=cancel`、`version` |
 | `GET /api/bookings/{token}.ics` | 导出有效预约的日历事件 |
@@ -89,10 +89,17 @@ node server.mjs
 
 `service` 可选 `design`、`review`、`studio`。周排期从周日开始索引。时段冲突、过期版本和预算不足返回 409。参数错误返回 400。失败响应包含 `error` 中文短句。
 
+### 成功响应丢失怎么办
+
+若确认预约后提示结果未知，请留在原表单，保持内容不变，再点一次确认。页面复用本次随机请求标识，取回原预约的管理链接和当前状态。刷新、离开页面或修改信息后再提交会生成新请求，请先在本机工作台核对。改期和取消仍按版本号处理。
+
+接口客户端可为每次新预约生成独立的 `crypto.randomUUID()`，以小写 UUID v4 写入 `requestId`。同一标识搭配不同的有效信息返回 409。先前预约即使已经取消也不会因重试重新生效。不要在链接、日志或截图中公开请求标识，它配合原始信息能取回管理链接。未传标识的旧客户端保留原有时段冲突行为。
+
 ### 数据表
 
 - `settings` 保存单行 JSON 排期。调整排期会递增版本。
 - `bookings` 以独立 UUID 标识会谈，单独保存随机管理令牌，记录起止时间、留白截止、时区、联系方式、状态和版本。
+- `booking_requests` 以请求标识摘要绑定原始提交内容摘要与预约 ID，随预约保留。旧库首次打开时新增此表，已有预约不补造重试键。
 - `history` 通过外键关联会谈，记录每次创建、改期、取消前后的时间。
 
 ## 从作品到面试

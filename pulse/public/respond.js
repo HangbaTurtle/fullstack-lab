@@ -1,5 +1,5 @@
 import { $, $$, root, api, esc, icon, brand, palette, artwork } from './ui.js';
-import { choice, validateForm, answerValue } from './schema.js';
+import { choice, validateForm, answerValue, visibleIds } from './schema.js';
 
 export function answerControls(q, value, preview = false) {
   const disabled=preview?'disabled':'';
@@ -34,7 +34,12 @@ export function respond({ content, slug, version, exit }) {
   }
   const token=crypto.randomUUID();
   const answers={};
-  const total=content.questions.length;
+  const qs=content.questions;
+  function route() {
+    const visible=visibleIds(qs,answers);
+    for(const id of Object.keys(answers))if(!visible.has(id))delete answers[id];
+    return qs.filter(q=>visible.has(q.id));
+  }
   let step=0;
   document.title=content.title+' · Pulse';
   root.innerHTML=`<main class="fill" style="${palette(content.palette)}">
@@ -59,10 +64,12 @@ export function respond({ content, slug, version, exit }) {
     focus();
   }
   function draw() {
-    const q=content.questions[step];
-    const last=step===total-1;
-    panel.innerHTML=`<div class="intro"><strong>${esc(content.title)}</strong><span>${step+1} / ${total}</span></div>
-      <div class="track"><i style="width:${(step+1)*100/total}%"></i></div>
+    const q=qs[step];
+    let path=route();
+    const position=path.indexOf(q)+1;
+    const nextLabel=()=>position===path.length?(preview?'完成预览':'提交答卷'):'下一题';
+    panel.innerHTML=`<div class="intro"><strong>${esc(content.title)}</strong><span id="progress">${position} / ${path.length}</span></div>
+      <div class="track"><i style="width:${position*100/path.length}%"></i></div>
       ${step===0 && content.description?`<p class="lead">${esc(content.description)}</p>`:''}
       <form><h1 tabindex="-1" id="prompt">${esc(q.prompt)}<small>${q.required?'必填':'选填'}</small></h1>
         ${q.hint?`<p class="lead">${esc(q.hint)}</p>`:''}
@@ -72,12 +79,12 @@ export function respond({ content, slug, version, exit }) {
           ${step>0?'<button class="btn" type="button" id="back">上一题</button>':'<span></span>'}
           <div class="actions">
             ${!q.required?'<button class="btn bare" type="button" id="skip">跳过</button>':''}
-            <button class="btn primary" type="submit" id="next">${last?(preview?'完成预览':'提交答卷'):'下一题'}</button>
+            <button class="btn primary" type="submit" id="next">${nextLabel()}</button>
           </div>
         </div>
       </form>`;
     const form=$('form',panel);
-    if(step>0)$('#back').onclick=()=>{step--;draw();};
+    if(step>0)$('#back').onclick=()=>{step=qs.indexOf(path[position-2]);draw();};
     const error=$('.error',form);
     form.oninput=e=>{
       const target=e.target;
@@ -90,14 +97,21 @@ export function respond({ content, slug, version, exit }) {
         $('#length').textContent=target.value.length+' / 2000';
       }
       if (q.type==='nps'||q.type==='rating') answers[q.id]=Number(target.value);
-      if (q.type==='rating') $$('.score',form).forEach((item,i)=>item.classList.toggle('lit',i<answers[q.id]));
+      if (q.type==='rating') {
+        $$('.score',form).forEach((item,i)=>item.classList.toggle('lit',i<answers[q.id]));
+        path=route();
+        $('#progress').textContent=position+' / '+path.length;
+        $('.track i',panel).style.width=position*100/path.length+'%';
+        $('#next').textContent=nextLabel();
+      }
     };
     async function advance() {
       try {
-        const value=answerValue(q,answers[q.id],step);
+        const value=answerValue(q,answers[q.id],step,position);
         if(value===undefined) delete answers[q.id];
         else answers[q.id]=value;
-        if (!last) { step++; draw(); return; }
+        path=route();
+        if (position<path.length) { step=qs.indexOf(path[position]); draw(); return; }
         if(!preview) {
           $$('button,input,textarea',form).forEach(el=>el.disabled=true);
           $('#next').textContent='提交中…';
@@ -113,14 +127,14 @@ export function respond({ content, slug, version, exit }) {
           error.append(document.createElement('br'),reload);
         } else {
           $$('button,input,textarea',form).forEach(el=>el.disabled=false);
-          if(last && !preview)$('#next').textContent='提交答卷';
-          if(Number.isInteger(err.index) && err.index>=0 && err.index!==step) {
+          $('#next').textContent=nextLabel();
+          if(Number.isInteger(err.index) && path.includes(qs[err.index]) && err.index!==step) {
             step=err.index;draw();$('.error',panel).textContent=err.message;
           }
         }
       }
     }
-    form.onsubmit=e=>{e.preventDefault();advance();};
+    form.onsubmit=e=>{e.preventDefault();return advance();};
     if(!q.required)$('#skip').onclick=()=>{
       delete answers[q.id];$('#controls').innerHTML=answerControls(q);advance();
     };

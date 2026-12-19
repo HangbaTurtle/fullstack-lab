@@ -95,6 +95,13 @@ const asMonth = (key, delta=0) => {
   return new Date(Date.UTC(y,m-1+delta,1)).toISOString().slice(0,7);
 };
 let pending = false, capacity = null;
+// A lost response can be recovered by resubmitting unchanged fields in the same page.
+let attempt = null;
+function createBooking(body) {
+  const signature = JSON.stringify(body);
+  if (attempt?.signature !== signature) attempt = {signature, requestId:crypto.randomUUID()};
+  return api('bookings','POST',{...body,requestId:attempt.requestId});
+}
 function busy(value) {
   pending = value;
   main.toggleAttribute('inert',value);
@@ -108,6 +115,7 @@ async function navigate() {
   moving = null;
   slot = null;
   draft = {};
+  attempt = null;
   busy(false);
   if (dialog.open) dialog.close();
   const inList = ['booking','move','mine'].includes(route);
@@ -159,6 +167,8 @@ async function loadMine() {
 }
 async function loadSlots() {
   const seq = ++revision;
+  // An old time button must not submit under a newly selected zone or service.
+  busy(true);
   const params = new URLSearchParams({service,zone});
   if (moving) params.set('moving',moving.token);
   try {
@@ -176,6 +186,7 @@ async function loadSlots() {
     slot = null;
     picker();
   } catch (err) { if (seq === revision) showError(err); }
+  finally { if (seq === revision) busy(false); }
 }
 function profile() {
   const item = currentService();
@@ -500,31 +511,42 @@ main.addEventListener('click',async event=>{
   const target = event.target.closest('[data-a]');
   if (!target || pending) return;
   const {a,value} = target.dataset;
+  // Replacing calendar markup also removes the key's original target.
+  const keyboard = event.detail===0;
+  const land = selector => {if(keyboard) document.querySelector(selector)?.focus();};
   switch(a) {
     case 'reload': return navigate();
     case 'day':
       selectedDay = value;
       picker();
-      if (matchMedia('(max-width: 750px)').matches) document.querySelector('#times').scrollIntoView({block:'nearest'});
+      if (keyboard) land('#times [data-a="slot"]');
+      else if (matchMedia('(max-width: 750px)').matches) document.querySelector('#times').scrollIntoView({block:'nearest'});
       break;
     case 'month': {
       month = asMonth(month,Number(value));
       selectedDay = [...grouped.keys()].find(day=>day.startsWith(month)) || month+'-01';
       picker();
+      land('.day[aria-pressed="true"], .month .day:not(:disabled)');
+      if (!grouped.has(selectedDay)) land('.month [data-a="month"]:not(:disabled)');
       break;
     }
     case 'clock':
       use12 = value==='12';
       document.querySelector('#times').outerHTML = slotList();
+      land('#times [data-a="clock"][aria-pressed="true"]');
       break;
     case 'slot':
       slot = grouped.get(selectedDay).find(row => row.start===Number(value));
       form();
+      land('#book-form input[name="name"], #book-form .primary');
       break;
-    case 'back':
+    case 'back': {
+      const previous=slot?.start;
       slot = null;
       picker();
+      land('[data-a="slot"][data-value="'+previous+'"]');
       break;
+    }
     case 'copy': {
       const url = location.origin+'/#booking/'+current.token;
       try {
@@ -552,12 +574,15 @@ main.addEventListener('submit',async event=>{
   busy(true);
   try {
     if (booking) {
-      const result = moving ?
+      const isMove = !!moving;
+      const result = isMove ?
         await api('bookings/'+moving.token,'PATCH',{action:'move',start:slot.start,zone,version:moving.version}) :
-        await api('bookings','POST',{...payload,start:slot.start,zone,service});
-      if (!moving) remember(result.token);
+        await createBooking({...payload,start:slot.start,zone,service});
+      if (!isMove) remember(result.token);
       if (seq !== revision) return;
-      fresh = moving?'move':'book';
+      attempt = null;
+      fresh = isMove ? 'move' : result.replayed ? '' : 'book';
+      if (result.replayed) notify('已找回原预约，请核对当前时间与状态。');
       location.hash = pathFor('booking')+'/'+result.token;
     } else {
       const result = await api('admin/schedule','PUT',schedule);
@@ -568,7 +593,8 @@ main.addEventListener('submit',async event=>{
     }
   } catch (err) {
     if (seq !== revision) return;
-    notify(err.message);
+    const uncertain = booking && !moving && (!err.status || err.status >= 500);
+    notify(uncertain ? '未确认预约结果。请保留本页和原信息，再次点击确认预约。' : err.message);
     if (booking && err.status===409) {
       busy(false);
       if (moving) await navigate();

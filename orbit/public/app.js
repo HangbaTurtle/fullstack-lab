@@ -1,4 +1,4 @@
-import { count, pct, local, date, donut, drawTrend, channelReport } from './charts.js';
+import { count, pct, local, date, deviceColor, donut, drawTrend, channelReport } from './charts.js';
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -26,7 +26,7 @@ const action = (name,id,title,symbol=name) => `<button type="button" class="squa
 const blank = (title,body) => `<div class="blank">${icon('links',26)}<b>${title}</b><span>${body}</span></div>`;
 const tabs = {home:'访问概览',links:'全部短链',groups:'渠道对比',logs:'访问记录'};
 const getView = () => Object.hasOwn(tabs,location.hash.slice(1)) ? location.hash.slice(1) : 'home';
-const state = {view:getView(),days:7,scope:'all',link:null,page:1,term:'',status:'all',data:null};
+const state = {view:getView(),days:7,scope:'all',excludeBots:false,link:null,page:1,term:'',status:'all',data:null};
 const fullUrl = l => location.origin+'/s/'+l.code;
 const findLink = id => state.data?.links.find(l => l.id===Number(id));
 const status = l => l.expiresAt && l.expiresAt <= Date.now() ? '已过期' : l.active ? '生效中' : '已暂停';
@@ -54,7 +54,7 @@ $('[data-action=refresh]').innerHTML=icon('refresh');
 const observer = new ResizeObserver(entries => {
   for(const {target} of entries) if(target.isConnected && state.data) drawTrend(target,state.data);
 });
-const params = () => new URLSearchParams({days:state.days,scope:state.scope,...(state.link ? {link:state.link}:{})});
+const params = () => new URLSearchParams({days:state.days,scope:state.scope,excludeBots:state.excludeBots?1:0,...(state.link ? {link:state.link}:{})});
 
 function go(view,link=null) {
   state.link=link;
@@ -75,6 +75,11 @@ async function refresh() {
   const id=++requestId;
   const {view,page}=state;
   const query=params();
+  $('#excludeBots').checked=state.excludeBots;
+  $('#scope').value=state.scope;
+  $('#csv').removeAttribute('href');
+  $('#csv').setAttribute('aria-disabled','true');
+  $('#view').inert=true;
   $('#title').textContent=tabs[view];
   document.title=tabs[view]+' · Orbit';
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('current',a.hash==='#'+view));
@@ -91,8 +96,7 @@ async function refresh() {
     if(id!==requestId) return;
     state.data=data;
     observer.disconnect();
-    $('#caption').innerHTML=`${date(data.start).slice(5,10).replace('-','/')} – ${date(data.now).slice(5,10).replace('-','/')} · 北京时间 <span>${data.demoTotal?'含 '+count(data.demoTotal)+' 次演示访问':'仅实测访问'}</span>`;
-    $('#csv').href='/api/visits.csv?'+query;
+    $('#caption').innerHTML=`${date(data.start).slice(5,10).replace('-','/')} – ${date(data.now).slice(5,10).replace('-','/')} · 北京时间 <span>${data.scope==='live'?'仅实测访问':'含 '+count(data.demoTotal)+' 次演示访问'}</span>`;
     $('#scopebar').innerHTML=state.link ? `<div class="focusbar">${icon('links')}<b>${titleOf(findLink(state.link))}</b> /s/${findLink(state.link).code} <button class="bare small" data-action="clear">全部短链 ${icon('close',14)}</button></div>`:'';
     $('#view').innerHTML=view==='home'?overview(data):view==='links'?listPage():view==='groups'?groups(data):logs(log);
     if($('#trend')) observer.observe($('#trend'));
@@ -102,12 +106,24 @@ async function refresh() {
       if(card) card.scrollIntoView({block:'nearest'});
       chosenCampaign='';
     }
+    $('#csv').href='/api/visits.csv?'+query;
+    $('#csv').removeAttribute('aria-disabled');
   } catch (err) {
     if(id!==requestId) return;
-    if(err.status===404 && state.link){state.link=null;return refresh();}
+    $('#caption').textContent='数据未更新 · 已暂停导出';
+    if(err.status===404 && state.link){
+      $('#scopebar').innerHTML='';
+      $('#view').innerHTML=`<section class="panel">${blank('短链已不存在','当前筛选无法导出，请重新选择范围。')}<div class="center"><button data-action="clear">查看全部短链</button></div></section>`;
+      return;
+    }
     $('#scopebar').innerHTML='';
     $('#view').innerHTML=`<section class="panel">${blank('数据加载失败',esc(err.message))}<div class="center"><button data-action="refresh">重试</button></div></section>`;
-  } finally {if(id===requestId) $('#view').removeAttribute('aria-busy');}
+  } finally {
+    if(id===requestId){
+      $('#view').removeAttribute('aria-busy');
+      $('#view').inert=false;
+    }
+  }
 }
 
 function overview(d) {
@@ -120,7 +136,7 @@ function overview(d) {
     <section class="panel graph">
       <div class="row"><h2>访问次数</h2><div class="legend flex"><span>本期</span><span>上期</span></div></div>
       <div class="score flex"><strong>${count(total)}</strong>${priorTotal ? `<b class="delta ${delta<0?'negative':''}">${delta>0?'+':delta<0?'−':''}${pct(Math.abs(delta),priorTotal)}</b>`:''}<small>${trendTitle} · 上期 ${count(priorTotal)} 次</small></div>
-      <div id="trend" tabindex="0" aria-label="按左右键查看各时间段访问量"></div>
+      <div id="trend" tabindex="0" role="group" aria-label="访问趋势，左右键逐项查看，Home 到首项，End 到最新，Esc 隐藏"></div>
     </section>
     <section class="panel device">
       <div class="row"><h2>设备分布</h2><span class="muted">按请求分组</span></div>
@@ -183,7 +199,7 @@ function groups(d) {
     return `<section class="panel group" id="group-${name}">
       <div class="row"><h2>${esc(links[0].title)} <small>${name}</small></h2>
       <div class="flex groupTools"><button class="small" data-action="report" data-id="${links[0].id}">${icon('logs',15)}生成简报</button><button class="small" data-action="copyGroup" data-id="${links[0].id}">${icon('copy',15)}复制整组</button>${action('trashGroup',links[0].id,'删除整组','trash')}</div></div>
-      <div class="url wrap">${esc(links[0].url)}</div>
+      <div class="url wrap">目标站点 · ${esc(new URL(links[0].url).host)} · 完整地址可在编辑时核对</div>
       <p class="groupTotal">共 <b>${count(n)}</b> 次访问${demos?'，其中 '+count(demos)+' 次为演示':''} · ${links.length} 个渠道</p>
       ${sort.map((l,i)=>`<div class="channel">
         <button class="bare who" data-action="detail" data-id="${l.id}"><b>${esc(l.channel)}</b><small>/s/${l.code}</small></button>
@@ -287,12 +303,18 @@ function removal(l,group=false) {
   },true);
 }
 
-function copyDialog(title,text) {
+function copyDialog(title,text,renderReport) {
   dialog.innerHTML=`<div class="row"><h2 id="dialogTitle">${title}</h2>${action('close',0,'关闭')}</div>
-    <textarea id="clip" rows="${text.includes('\n')?7:2}" readonly aria-label="可复制的地址">${esc(text)}</textarea>
+    ${renderReport?'<p class="muted">默认按创建顺序显示入口编号。下方内容会原样复制，仍含统计时间和次数。</p><label class="bot-filter"><input type="checkbox" id="showNames">包含标题和渠道名称</label>':''}
+    <textarea id="clip" rows="${text.includes('\n')?7:2}" readonly aria-label="可复制的内容">${esc(text)}</textarea>
     <div class="flex formTail"><button type="button" data-action="close">完成</button><button class="primary" id="copyNow">${icon('copy')}复制</button></div>`;
   dialog.showModal();
   $('#clip').select();
+  if(renderReport)$('#showNames').onchange=e=>{
+    text=renderReport(!e.target.checked);
+    $('#clip').value=text;
+    $('#copyNow').textContent='复制';
+  };
   $('#copyNow').onclick=async()=>{
     try {await navigator.clipboard.writeText(text);$('#copyNow').textContent='已复制';}
     catch {$('#clip').select();$('#copyNow').textContent='请手动复制';}
@@ -321,7 +343,11 @@ document.addEventListener('click',async e=>{
       case 'all':return go('links');
       case 'clear':return go(state.view);
       case 'copy':return copy(fullUrl(l));
-      case 'report':return copyDialog('渠道简报',channelReport(state.data,l.campaign));
+      case 'report':{
+        const snapshot=state.data;
+        const render=redact=>channelReport(snapshot,l.campaign,{redact});
+        return copyDialog('渠道简报',render(true),render);
+      }
       case 'copyGroup':return copy(state.data.links.filter(x=>x.campaign===l.campaign).sort((a,b)=>a.id-b.id)
         .map(x=>x.channel+'  '+fullUrl(x)).join('\n'));
       case 'locate':chosenCampaign=l.campaign;return go('groups');
@@ -343,8 +369,9 @@ document.addEventListener('input',e=>{
   if(e.target.id==='search'){state.term=e.target.value;renderRows();}
 });
 document.addEventListener('change',e=>{
-  if(e.target.id==='scope'){state.scope=e.target.value;state.page=1;refresh();}
+  if(e.target.id==='excludeBots'){state.excludeBots=e.target.checked;state.page=1;return refresh();}
+  if(e.target.id==='scope'){state.scope=e.target.value;state.page=1;return refresh();}
   if(e.target.id==='status'){state.status=e.target.value;renderRows();}
-  if(e.target.id==='pick') go('logs',Number(e.target.value)||null);
+  if(e.target.id==='pick') return go('logs',Number(e.target.value)||null);
 });
 refresh();

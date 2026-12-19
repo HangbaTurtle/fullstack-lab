@@ -1,6 +1,9 @@
 import { DatabaseSync } from 'node:sqlite';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { DAY, MIN, HORIZON, Problem, assert, getService, formatIn, defaultSchedule, validateSchedule, hostDay, candidates, listFree } from './calendar.mjs';
+
+const digest = value => createHash('sha256').update(value).digest('hex');
+const requestPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 function validateGuest(input) {
   const { name, email, note = '' } = input;
@@ -28,6 +31,10 @@ export function openStore(file = ':memory:', clock = Date.now) {
       CHECK(start < end AND end <= until)
     ) STRICT;
     CREATE INDEX IF NOT EXISTS booking_time ON bookings(start, until) WHERE status='confirmed';
+    CREATE TABLE IF NOT EXISTS booking_requests (
+      requestHash TEXT PRIMARY KEY, payloadHash TEXT NOT NULL,
+      bookingId TEXT NOT NULL UNIQUE REFERENCES bookings(id) ON DELETE CASCADE
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS history (
       seq INTEGER PRIMARY KEY, bookingId TEXT NOT NULL REFERENCES bookings(id),
       action TEXT NOT NULL, previous INTEGER, next INTEGER, at INTEGER NOT NULL
@@ -134,14 +141,29 @@ export function openStore(file = ':memory:', clock = Date.now) {
 
   function create(input) {
     const {name, email, note} = validateGuest(input);
+    const {service, start, zone, requestId} = input;
+    const keyed = requestId !== undefined;
+    assert(!keyed || (typeof requestId === 'string' && requestPattern.test(requestId)), '预约请求标识无效。');
+    const key = keyed && digest(requestId);
+    const payload = keyed && digest(JSON.stringify([service,start,zone,name,email,note]));
     return transaction(now => {
-      const {service, start, zone} = input;
+      // Check the original request before availability: its own slot may now be occupied.
+      if (keyed) {
+        const prior = db.prepare('SELECT payloadHash,bookingId FROM booking_requests WHERE requestHash=?').get(key);
+        if (prior) {
+          assert(prior.payloadHash === payload, '该请求已用于另一份预约信息，请核对原预约。', 409);
+          const row = db.prepare('SELECT token FROM bookings WHERE id=?').get(prior.bookingId);
+          return {...details(row.token), replayed:true};
+        }
+      }
       const slot = reserveSlot(service, start, zone, now);
       const id = randomUUID();
       const token = randomBytes(24).toString('base64url');
       db.prepare(`INSERT INTO bookings (id,token,service,start,end,until,zone,name,email,note,status,version,createdAt,updatedAt)
         VALUES(?,?,?,?,?,?,?,?,?,?,'confirmed',1,?,?)`).run(id, token, service, start, slot.end, slot.until, zone, name, email, note, now, now);
       record(id, 'book', null, start, now);
+      if (keyed) db.prepare('INSERT INTO booking_requests (requestHash,payloadHash,bookingId) VALUES (?,?,?)')
+        .run(key, payload, id);
       return details(token);
     });
   }

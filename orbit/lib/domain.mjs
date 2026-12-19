@@ -21,12 +21,14 @@ export function parseRange(params, now) {
   const rawDays = params.get('days') ?? '7';
   const scope = params.get('scope') ?? 'all';
   const link = params.get('link');
+  const flags = params.getAll('excludeBots');
+  check(flags.length === 0 || (flags.length === 1 && ['0','1'].includes(flags[0])), '机器人筛选无效');
   check(['1', '7', '30'].includes(rawDays), '统计周期无效');
   check(['all', 'live'].includes(scope), '数据范围无效');
   const days = Number(rawDays);
   const start = startOfDay(now) - (days - 1) * DAY;
   return {
-    days, start, end: now + 1, previous: start - days * DAY, scope,
+    days, start, excludeBots: flags[0] === '1', end: now + 1, previous: start - days * DAY, scope,
     linkId: link === null ? null : asId(link),
     step: days === 1 ? HOUR : DAY, buckets: days === 1 ? 24 : days
   };

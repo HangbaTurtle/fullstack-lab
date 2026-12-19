@@ -49,8 +49,10 @@ export function createServer({file=resolve(root,'data','orbit.sqlite'), demo=tru
       const {pathname:path, searchParams:params} = new URL(req.url,'http://' + host);
       const now = clock();
       if ((method === 'GET' || method === 'HEAD') && path.startsWith('/s/')) {
+        // The local demo treats either signal as a request to skip visit collection.
+        const record = method === 'GET' && req.headers.dnt !== '1' && req.headers['sec-gpc'] !== '1';
         const target = db.redirect(normalizeCode(path.slice(3)), now,
-          sourceOf(req.headers.referer), deviceOf(req.headers['user-agent']), method === 'GET');
+          record ? sourceOf(req.headers.referer) : null, record ? deviceOf(req.headers['user-agent']) : null, record);
         res.writeHead(302, {Location: target, 'X-Robots-Tag':'noindex, nofollow'});
         return res.end();
       }

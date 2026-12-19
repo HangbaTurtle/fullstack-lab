@@ -1,4 +1,4 @@
-import { filled, choice } from '../public/schema.js';
+import { filled, choice, visibleIds } from '../public/schema.js';
 
 // The product reports by China Standard Time, independent of the host OS locale.
 export const dayKey = ms => new Date(ms + 8 * 3600000).toISOString().slice(0, 10);
@@ -12,12 +12,17 @@ export function summarize(content, rows, now = Date.now()) {
     const bucket = byDate.get(dayKey(row.createdAt));
     if (bucket) bucket.count++;
   }
-  let answered = 0;
+  const visible=rows.map(row=>visibleIds(content.questions,row.answers));
+  let answered = 0, opportunities = 0;
   const metrics = content.questions.map(q => {
-    const values = rows.map(row => row.answers[q.id]).filter(filled);
+    const eligibleRows=rows.filter((row,i)=>visible[i].has(q.id));
+    const eligible=eligibleRows.length;
+    opportunities+=eligible;
+    const values = eligibleRows.map(row => row.answers[q.id]).filter(filled);
     const n = values.length;
     answered += n;
-    const base = { id: q.id, n };
+    const base = { id:q.id, n, eligible, skipped:eligible-n, hidden:rows.length-eligible,
+      rate:eligible ? percent(n,eligible) : null };
     if (q.type === 'text') return { ...base, excerpts: values.slice(0, 5) };
     const labels = choice(q.type) ? q.options : q.type === 'rating' ? [1,2,3,4,5] :
       Array.from({length:11}, (_,i) => i);
@@ -32,7 +37,17 @@ export function summarize(content, rows, now = Date.now()) {
       nps:n ? percent(promoters-detractors,n) : null };
   });
   return { size: rows.length, week, metrics,
-    answerRate: rows.length ? percent(answered, rows.length * content.questions.length) : null };
+    answered, opportunities, answerRate: opportunities ? percent(answered, opportunities) : null };
+}
+
+// A changed upstream rating can select a different group even with an identical follow-up.
+function sources(questions,q) {
+  const chain=[];
+  while(q.showIf) {
+    q=questions.find(item=>item.id===q.showIf.source);
+    chain.push(q);
+  }
+  return chain;
 }
 
 // A stable id is necessary but insufficient. Compare wording, hint, mandatory flag and choices.
@@ -48,21 +63,19 @@ export function compare(oldEdition, currentEdition) {
     const base = { id, prompt:question.prompt, type:question.type };
     if (i < 0) return { ...base, state:'added' };
     if (j < 0) return { ...base, state:'removed' };
-    if (!same(previous[i], current[j])) {
-      return { ...base, state:'changed', before:previous[i].prompt,
-        fields: ['prompt','hint','required','type','options'].filter(k => !same(previous[i][k], current[j][k])) };
-    }
+    const fields=['prompt','hint','required','type','options','showIf'].filter(k=>!same(previous[i][k],current[j][k]));
+    if (!fields.includes('showIf') && !same(sources(previous,previous[i]),sources(current,current[j]))) fields.push('source');
+    if (fields.length) return { ...base, state:'changed', before:previous[i].prompt, fields };
     const a = oldEdition.stats.metrics[i];
     const b = currentEdition.stats.metrics[j];
-    const result = { ...base, state:'same', n1:a.n, n2:b.n, details:[] };
+    const result = { ...base, state:'same', n1:a.n, n2:b.n, eligible1:a.eligible, eligible2:b.eligible, details:[] };
     const add = (label, x, y, unit) => {
       result.details.push({ label, old:x, current:y, delta:x !== null && y !== null ? y - x : null, unit });
     };
     if (question.type === 'rating') add('平均评分', a.mean, b.mean, '星');
     else if (question.type === 'nps') add('净推荐值', a.nps, b.nps, '分');
     else if (question.type === 'text') {
-      const rate = (edition, n) => edition.stats.size ? percent(n, edition.stats.size) : null;
-      add('作答率', rate(oldEdition, a.n), rate(currentEdition, b.n), '%');
+      add('作答率', a.rate, b.rate, '%');
     } else {
       a.bars.forEach((bar,k) => add(bar.label, a.n ? bar.pct : null, b.n ? b.bars[k].pct : null, '%'));
     }
@@ -79,10 +92,14 @@ function csvCell(value) {
 export function toCsv(edition, rows) {
   const questions = edition.content.questions;
   const header = ['答卷编号', '版本', '提交时间 (UTC+8)', ...questions.map((q,i) => `${i+1}. ${q.prompt}`)];
+  const conditional=questions.filter(q=>q.showIf);
+  header.push(...conditional.map(q=>`第 ${questions.indexOf(q)+1} 题显示状态`));
   const lines = [header];
   for (const row of rows) {
     const local = new Date(row.createdAt + 8 * 3600000).toISOString().slice(0,19).replace('T',' ');
-    lines.push([row.id, edition.version, local, ...questions.map(q => row.answers[q.id])]);
+    const visible=visibleIds(questions,row.answers);
+    lines.push([row.id, edition.version, local, ...questions.map(q => visible.has(q.id)?row.answers[q.id]:undefined),
+      ...conditional.map(q=>visible.has(q.id)?(filled(row.answers[q.id])?'已作答':'未作答'):'未展示')]);
   }
   return '\ufeff' + lines.map(line => line.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }

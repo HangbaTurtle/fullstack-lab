@@ -49,5 +49,10 @@ export const templates = [
       question('q1','rating','你对当前团队沟通方式满意吗？'),
       question('q2','multi','协作中最需要改善的环节是？',['任务分工','进度同步','会议安排','工具使用']),
       question('q3','text','如果可以减少一件重复工作，会是什么？',null,false)
+    ] },
+  { title:'交付回访 · 低分追问',description:'请为本次交付评分，帮助我们改进服务。',palette:'tide',thanks:'谢谢你的反馈！',questions:[
+      question('q1','rating','你对本次交付满意吗？'),
+      {...question('q2','text','哪一点最需要改进？',null,false),showIf:{source:'q1',below:3}},
+      question('q3','nps','你有多大可能向朋友推荐这项服务？')
     ] }
 ];

@@ -292,6 +292,10 @@ summary{cursor:pointer;color:var(--green);font-size:.91rem}
   #toast{bottom:82px;max-width:92vw;width:max-content}
   #alert{top:auto;bottom:calc(66px + env(safe-area-inset-bottom));font-size:.84rem}
 }
+@media(max-width:485px),(min-width:831px){
+  #block-identity .field:has([data-field="identity.phone"]),
+  #block-identity .field:has([data-field="identity.email"]){grid-column:1/-1}
+}
 @media(max-width:485px){
   .brand img{width:30px;height:30px}
   .topbar{gap:5px;padding-inline:9px}
@@ -306,7 +310,8 @@ summary{cursor:pointer;color:var(--green);font-size:.91rem}
   .palette button,.custom-color{width:28px;height:28px}
   #body{padding-inline:12px}
   .editor-block>.fields,.section-main{padding-inline:12px}
-  #save-state{min-width:22px}
+  #save-state{min-width:34px;min-height:36px}
+  #body input,#body textarea{scroll-margin-block:12px 88px}
   .sheet .paper-contact{font-size:.93em}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

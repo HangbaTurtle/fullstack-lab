@@ -64,7 +64,10 @@ export function makeServer(store) {
       }
       if (get && route === '/api/admin/schedule') return send(200, store.schedule());
       if (method === 'PUT' && route === '/api/admin/schedule') return send(200, store.updateSchedule(await readBody(req)));
-      if (method === 'POST' && route === '/api/bookings') return send(201, store.create(await readBody(req)));
+      if (method === 'POST' && route === '/api/bookings') {
+        const item = store.create(await readBody(req));
+        return send(item.replayed ? 200 : 201, item);
+      }
       const match = /^\/api\/bookings\/([a-zA-Z0-9_-]{32})(\.ics)?$/.exec(route);
       if (match && get && match[2]) {
         return send(200, asIcs(store.details(match[1])), 'text/calendar',

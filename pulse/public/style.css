@@ -70,6 +70,7 @@ select {
   background-size:5px 5px; appearance:none; padding:9px 32px 9px 12px; width:auto; cursor:pointer;
 }
 input::placeholder,textarea::placeholder { color:#86889a; }
+.field select { width:100%; max-width:100%; text-overflow:ellipsis; }
 .field { display:grid; gap:8px; margin:23px 0 0; font-size:.92rem; font-weight:600; }
 .topbar { background:#fff; border-bottom:1px solid var(--stroke); }
 .topinner,.wrap { width:min(1200px,calc(100% - 112px)); margin:0 auto; }
@@ -411,6 +412,10 @@ td:last-child,th:last-child { position:sticky; right:0; background:white; box-sh
   .types button { font-size:.77rem; padding:4px; min-height:65px; }
   .qtitle .actions,.option-edit { gap:1px; }
   .qtitle h2 { font-size:1rem; }
+  .cardfoot .icon { min-height:42px; min-width:42px; }
+  .popup { max-width:calc(100% - 24px); max-height:min(60dvh,240px); overflow:auto; }
+  .popup > * { min-height:42px; }
+  .popup > *:focus-visible { outline-offset:-3px; }
   .qtitle .icon { width:32px; flex-basis:32px; }
   .swatches { gap:10px; }
   .fill { padding:24px 12px; }

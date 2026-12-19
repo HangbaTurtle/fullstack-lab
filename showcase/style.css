@@ -126,3 +126,23 @@ dialog p{margin:16px 0}#links .between{padding:14px 0;border-top:1px solid var(-
 #sync>a{font-size:.9rem}
 @media(max-width:680px){#pair{grid-template-columns:1fr;gap:11px}#pair article{padding:16px}#pair button{padding:7px 10px}#pair strong{font-size:1rem}#sync{padding:25px 0}.brand{white-space:nowrap}nav{gap:8px}}
 @media(max-width:380px){nav a{display:none}}
+
+/* Rehearsal prompts stay separate from the simulated application. */
+.replay{display:flex;align-items:center;gap:12px;padding:14px 28px 0;font-size:.86rem}
+.replay span{color:var(--color);font-weight:650}
+.replay strong{font-variant-numeric:tabular-nums}
+.replay a{margin-left:auto;text-decoration:underline;text-underline-offset:4px}
+#stage{padding-block:25px}
+#message{line-height:1.65}
+.practice{margin-top:26px;display:grid;grid-template-columns:1fr 1fr;gap:34px;border:1px solid var(--line);border-left:5px solid var(--color);border-radius:14px;padding:22px}
+.practice>div{min-width:0}
+.practice p{margin:7px 0 0;font-size:.95rem}
+.practice small{display:block;margin:12px 0 5px;color:var(--muted)}
+.practice code{display:block;font-size:.87rem;user-select:all}
+@media(max-width:680px){
+ .replay{flex-wrap:wrap;gap:8px;font-size:.81rem;padding:12px 13px 0}
+ .practice{grid-template-columns:minmax(0,1fr);gap:20px;padding:16px}
+ #stage{padding-block:14px}
+ .caption{align-items:flex-start;flex-wrap:wrap;gap:6px}
+ #restart{margin-left:auto;min-height:30px}
+}

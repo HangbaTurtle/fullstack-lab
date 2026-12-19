@@ -37,22 +37,40 @@ async function write(path,method,body,message,after){
     if(sheet.open) drawSheet()
     toast(message)
   } catch(e){
-    const err=editor.open?editor.querySelector('[role=alert]'):sheet.open?sheet.querySelector('[role=alert]'):null
-    if(e.status===409){
-      db=await request()
-      draw()
-      if(sheet.open&&!editor.open)drawSheet()
+    let msg=e.message
+    if(e.status===409 || e.status===404){
+      // Refresh only the snapshot. Never retry a stale write with the new version.
+      const latest=await request().catch(()=>null)
+      if(latest){
+        db=latest
+        draw()
+        if(sheet.open) refreshSheet()
+        msg+=editor.open?'。已刷新列表，请先复制未保存的内容，再关闭编辑框核对最新记录。':'。已刷新列表。'
+      }else{
+        msg+='。刷新失败，当前仍是旧数据。请先复制草稿，连接恢复后刷新页面。'
+      }
     }
-    const msg=e.message+(e.status===409?'。已刷新列表，请关闭并重新打开记录。':'')
+    // Rendering replaces the alert element inside the sheet.
+    const err=editor.open?editor.querySelector('[role=alert]'):sheet.open?sheet.querySelector('[role=alert]'):null
     if(err?.isConnected)err.textContent=msg
     else toast(msg)
   } finally {busy=false}
 }
-function go(p){
-  page=p; term=''; owner=''; rule='all'; sort='default'
-  document.body.classList.remove('menu')
+const narrow=globalThis.matchMedia?.('(max-width:1020px)')
+function menu(open,restore=true){
+  document.body.classList.toggle('menu',open)
+  $('main').inert=open
+  $('#header .mobile').setAttribute('aria-expanded',String(open))
+  if(open) (nav.querySelector('.active')||nav.querySelector('button')).focus()
+  else if(restore) $('#header .mobile').focus()
+}
+narrow?.addEventListener('change',()=>{if($('main').inert) menu(false,false)})
+function go(p,filter='all'){
+  page=p; term=''; owner=''; rule=filter; sort='default'
+  if($('main').inert) menu(false,false)
   if(sheet.open)sheet.close()
   draw()
+  if(narrow?.matches) $('#header .mobile').focus()
 }
 function draw(){
   const urgent=prioritize(db.deals,db.tasks).filter(x=>x.rank<=0).length
@@ -66,7 +84,7 @@ function draw(){
     ${btn('reset','重置示例数据','reset','','subtle')}
     <div class="profile">${initials('林舟')}<div><strong>林舟的工作室</strong><small>本地工作区</small></div></div>`
   const add=({board:['deal','新建商机'],customers:['company','新建客户'],tasks:['task','新建任务'],focus:['deal','新建商机']})[page]
-  header.innerHTML=`<div class="breadcrumb">${small('menu','切换导航','menu','','mobile')}<span>工作空间</span>${icon('next',14)}<strong>${routes[page][0]}</strong></div>
+  header.innerHTML=`<div class="breadcrumb"><button class="ico mobile" data-act="menu" aria-controls="nav" aria-expanded="false" aria-label="切换导航">${icon('menu')}</button><span>工作空间</span>${icon('next',14)}<strong>${routes[page][0]}</strong></div>
     <div class="actions">
     ${page==='report'?'':`<label class="search">${icon('search',17)}<input id="search" type="search" aria-label="搜索" placeholder="${page==='tasks'?'搜索任务':'搜索客户或商机'}" value="${esc(term)}"><kbd>Ctrl K</kbd></label>`}
     ${add?btn(add[0],add[1],'add','','primary'):btn('export','导出商机','export','','primary')}
@@ -99,7 +117,7 @@ function boardPage(){
   return `<div class="titlebar"><div><h1>销售管道</h1><div class="subtitle">当前视图共 ${data.length} 笔商机<span>·</span>推进中 <b>${money(summary.amount)}</b><span>·</span>已成交 <b>${money(summary.wonAmount)}</b></div></div>
     ${view==='board'&&rule==='all'&&!term?`<label class="check"><input type="checkbox" id="lost" ${includeLost?'checked':''}>显示已失单</label>`:''}</div>
     <div class="tools">${selectors}</div>
-    ${view==='list'?table(data):`<div class="scrollboard"><div class="columns">
+    ${view==='list'?table(data):`<div class="scrollboard" role="region" tabindex="0" aria-label="商机看板，可用左右方向键滚动"><div class="columns">
       ${stagesShown.map(k=>{
         const group=data.filter(d=>d.stage===k)
         return `<section class="column ${k}" data-stage="${k}">
@@ -150,7 +168,7 @@ function tasksPage(){
 }
 function focusPage(){
   const queue=prioritize(db.deals,db.tasks).filter(x=>matches(x.next,x.deal.title,company(x.deal.companyId).name))
-  return `<h1>优先跟进</h1><p>先处理逾期和今天到期的商机，再补齐没有计划的商机。同日按金额降序排列。</p>
+  return `<h1>优先跟进</h1><p>先处理逾期和今天到期的商机，再补齐没有计划的商机。同日按商机金额降序排列。一笔商机同日有多项待办时，先显示最早创建的一项。</p>
     <div class="panel">${queue.map(({deal:d,next,reason,day,task})=>`<div class="queue row">
       ${emblem(company(d.companyId))}<div><strong>${esc(d.title)}</strong><small>${esc(company(d.companyId).name)} · ${money(d.amount)}</small></div>
       <div class="why"><strong>${esc(next)}</strong><small>${task?'跟进任务':'商机阶段建议'} · <span class="${day<0?'danger':''}">${reason}</span></small></div>
@@ -172,6 +190,17 @@ function reportPage(){
 const field=(label,html,full=false)=>`<label class="${full?'wide':''}"><span>${label}</span>${html}</label>`
 const input=(label,k,v='',attrs='',full=false)=>field(label,`<input name="${k}" value="${esc(v)}" ${attrs}>`,full)
 const select=(label,k,items,val,full=false)=>field(label,`<select name="${k}" required>${opts(items,val)}</select>`,full)
+function refreshSheet(){
+  const draft=sheet.querySelector('textarea')?.value
+  if(detail && !deal(detail) && draft){
+    sheet.innerHTML=`<div class="inside"><h2>商机已删除</h2><p role="alert"></p>
+      <label>请在关闭前复制未保存的跟进记录<textarea readonly></textarea></label>
+      ${btn('closeSheet','关闭详情','','','outline')}</div>`
+  }else{
+    drawSheet()
+  }
+  if(draft && sheet.open)sheet.querySelector('textarea').value=draft
+}
 function drawSheet(){
   const d=deal(detail),c=company(activeCompany)
   if(!d&&!c){sheet.close();return}
@@ -307,8 +336,8 @@ async function syncBooking(id){
 const actions={
   appointments,syncBooking,
   linked:async id=>{editor.close();db=await request();draw();actions.detail(id)},
-  menu:()=>document.body.classList.toggle('menu'),
-  go,shortcut:id=>{go('board');rule=id;draw()},
+  menu:()=>menu(!$('main').inert),
+  go,shortcut:id=>go('board',id),
   view:id=>{view=id;render()},taskMode:id=>{taskMode=id;render()},
   detail:id=>{detail=id;activeCompany='';drawSheet();sheet.scrollTop=0},
   client:id=>{detail='';activeCompany=id;drawSheet();sheet.scrollTop=0},
@@ -322,6 +351,7 @@ const actions={
 sheet.onclose=()=>{detail='';activeCompany=''}
 document.addEventListener('click',e=>{
   const btn=e.target.closest('button[data-act]')
+  if(btn&&!busy&&$('main').inert&&btn.dataset.act!=='menu') menu(false)
   if(btn&&!busy) actions[btn.dataset.act]?.(btn.dataset.id||'')
   if([sheet,editor].includes(e.target)){
     const r=e.target.getBoundingClientRect()
@@ -329,8 +359,16 @@ document.addEventListener('click',e=>{
   }
 })
 document.addEventListener('keydown',e=>{
+  if($('main').inert){
+    if(e.key==='Escape'){e.preventDefault();menu(false)}
+    if(e.key==='Tab'){
+      const first=nav.querySelector('button'), last=$('#mask')
+      if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+      else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+    }
+    return
+  }
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&$('#search')&&!editor.open&&!sheet.open){e.preventDefault();$('#search').select()}
-  if(e.key==='Escape')document.body.classList.remove('menu')
 })
 document.addEventListener('input',e=>{if(e.target.id==='search'){term=e.target.value;render()}})
 document.addEventListener('change',async e=>{

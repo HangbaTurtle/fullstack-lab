@@ -140,7 +140,8 @@ article small{display:block;color:var(--muted)}
  #nav{width:219px;transform:translateX(-100%);visibility:hidden}
  .menu #nav{transform:none;visibility:visible}
  .menu #mask{display:block;position:fixed;inset:0;width:100%;background:#20243655;z-index:4}
- .mobile{display:flex}
+ .mobile{display:flex;min-width:38px;min-height:38px}
+ .menu #mask:focus-visible{outline:3px solid #4549ca;outline-offset:-5px}
 }
 @media(max-width:760px){
  header{padding:12px 14px;gap:8px}

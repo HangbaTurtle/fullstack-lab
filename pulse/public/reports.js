@@ -1,9 +1,12 @@
 import { $, $$, root, esc, api, header, format, icon, share, badge, dialog, toast, palette } from './ui.js';
-import { TYPES, filled } from './schema.js';
+import { TYPES, filled, visibleIds } from './schema.js';
 
 const number=(value,digits=1)=>value===null?'—':Number(value.toFixed(digits)).toLocaleString('zh-CN');
 const pct=value=>value===null?'—':number(value)+'%';
 const text=value=>!filled(value)?'未作答':Array.isArray(value)?value.join('、'):String(value);
+function answerText(questions,row,q){
+  return visibleIds(questions,row.answers).has(q.id)?text(row.answers[q.id]):'未展示';
+}
 function trend(week) {
   const max=Math.max(1,...week.map(d=>d.count));
   const points=week.map(({count},i)=>[50+i*100,118-count*88/max]);
@@ -19,7 +22,9 @@ function trend(week) {
       <span class="date" style="left:${x/7}%">${week[i].date.slice(5).replace('-','/')}</span>`).join('')}
   </div>`;
 }
-function metric(q,m,i) {
+function metric(q,m,i,questions) {
+  const rule=q.showIf;
+  const condition=rule?`第 ${questions.findIndex(item=>item.id===rule.source)+1} 题低于 ${rule.below} 星时展示 · `:'';
   let content='';
   if(!m.n) content='<p class="muted">暂时还没有人回答这道题。</p>';
   else if(q.type==='text')content=`<div class="comments">${m.excerpts.map(v=>`<blockquote>${esc(v)}</blockquote>`).join('')}</div>
@@ -37,7 +42,7 @@ function metric(q,m,i) {
     if(q.type==='multi')content+='<p class="small muted">按作答人数计算，合计占比可能超过 100%。</p>';
   }
   return `<article class="box stat-question"><div class="section-title"><span class="lighticon">${i+1}</span><h3>${esc(q.prompt)}</h3></div>
-    <p class="small muted">${TYPES[q.type]} · ${m.n} 人作答</p>${content}</article>`;
+    <p class="small muted">${TYPES[q.type]} · ${condition}${m.n} / ${m.eligible} 人作答（${pct(m.rate)}） · ${m.skipped} 人未答 · ${m.hidden} 人未展示</p>${content}</article>`;
 }
 function overview(d) {
   const {stats,content}=d;
@@ -45,11 +50,12 @@ function overview(d) {
     <div class="box numbers">
       <div><span>本版答卷</span><strong>${stats.size}</strong></div>
       <div><span>近 7 日新增</span><strong>${stats.week.reduce((a,b)=>a+b.count,0)}</strong></div>
-      <div title="所有已答题数除以所有可答题数，包含选填题"><span>题目作答率</span><strong>${pct(stats.answerRate)}</strong></div>
+      <div title="已答 ${stats.answered} 项，共 ${stats.opportunities} 个可答项，含选填题，排除未展示题"><span>题目作答率</span><strong>${pct(stats.answerRate)}</strong></div>
     </div>
     <article class="box trend-box"><h3>近七日收集趋势</h3>${trend(stats.week)}</article>
   </div>
-  <div class="metrics">${content.questions.map((q,i)=>metric(q,stats.metrics[i],i)).join('')}</div>`;
+  ${content.questions.some(q=>q.showIf)?'<p class="small muted">可答人数按本版条件和最终答案计算。「未展示」表示最终路径跳过该题，无法判断受访者是否曾回退改答。</p>':''}
+  <div class="metrics">${content.questions.map((q,i)=>metric(q,stats.metrics[i],i,content.questions)).join('')}</div>`;
 }
 function details(d) {
   if(!d.stats.size)return '<div class="empty box">本版本还没有答卷。</div>';
@@ -58,7 +64,7 @@ function details(d) {
   return `<div class="box"><div class="table-scroll">
     <table><thead><tr><th>提交时间</th>${qs.map((q,i)=>`<th title="${esc(q.prompt)}">${i+1}. ${esc(q.prompt)}</th>`).join('')}<th>答卷</th></tr></thead>
       <tbody>${d.rows.map((row,i)=>`<tr data-open="${i}">
-        <td>${format(row.createdAt,true)}</td>${qs.map(q=>`<td>${esc(text(row.answers[q.id]))}</td>`).join('')}
+        <td>${format(row.createdAt,true)}</td>${qs.map(q=>`<td>${esc(answerText(qs,row,q))}</td>`).join('')}
         <td><button class="textlink">查看</button></td>
       </tr>`).join('')}</tbody>
     </table></div>
@@ -71,9 +77,9 @@ function detailModal(d,index) {
   const row=d.rows[index];
   dialog('答卷详情',`<p class="small muted">V${d.version} · ${format(row.createdAt,true)} · ${row.id.slice(0,8)}</p>
     ${d.content.questions.map((q,i)=>`<div class="qa"><h3>${i+1}. ${esc(q.prompt)}</h3>
-      <p>${esc(text(row.answers[q.id]))}</p></div>`).join('')}`,'',true);
+      <p>${esc(answerText(d.content.questions,row,q))}</p></div>`).join('')}`,'',true);
 }
-const fields={prompt:'题目',hint:'说明',required:'必填设置',type:'题型',options:'选项'};
+const fields={prompt:'题目',hint:'说明',required:'必填设置',type:'题型',options:'选项',showIf:'显示条件',source:'前置评分题或其条件'};
 const stateNames={changed:'题意或设置已变',added:'新增',removed:'已移除',same:'可比较'};
 function indicator(metric) {
   const {old,current,delta,unit}=metric;
@@ -93,12 +99,12 @@ function comparison(d,s) {
       <p>V${c.baseline}（${c.size} 份）与 V${d.version}（${d.stats.size} 份） · ${c.questions.filter(q=>q.state==='same').length} 道同口径问题</p>
       </div><label class="line">基准版<select id="baseline" aria-label="基准版">${versions.map(v=>`<option value="${v.version}" ${v.version===c.baseline?'selected':''}>V${v.version} · ${v.count} 份</option>`).join('')}</select></label>
     </div>
-    <p class="small muted">同一题号的题目、说明、题型、选项和必填设置均不变才进行计算。pp 表示百分点。两版样本独立汇总，差异不代表因果关系。</p>
+    <p class="small muted">同一题号的题目、说明、题型、选项、必填设置、显示条件及前置评分题均不变才进行计算。pp 表示百分点。两版样本独立汇总，差异不代表因果关系。</p>
   </section>
   <div class="comp-list">${c.questions.map(q=>`<article class="box comparison">
     <div class="pair"><h3>${esc(q.prompt)}</h3><span class="state ${q.state}">${stateNames[q.state]}</span></div>
     ${q.state==='same'?`
-      <p class="small muted">${TYPES[q.type]} · V${c.baseline} 有效作答 ${q.n1} 人 · V${d.version} 有效作答 ${q.n2} 人</p>
+      <p class="small muted">${TYPES[q.type]} · 有效作答 / 可答人数 · V${c.baseline} 为 ${q.n1} / ${q.eligible1} · V${d.version} 为 ${q.n2} / ${q.eligible2}</p>
       <div class="delta header"><span>指标</span><span>V${c.baseline}</span><span>V${d.version}</span><span>变化</span></div>
       ${q.details.map(indicator).join('')}`:q.state==='changed'?
       `<p>变更项包括${q.fields.map(k=>fields[k]).join('、')}，暂停计算差异。</p>

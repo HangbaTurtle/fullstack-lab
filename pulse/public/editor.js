@@ -11,7 +11,9 @@ function formFields(form) {
       <button class="swatch" data-palette="${k}" aria-label="${p[0]}" title="${p[0]}" aria-pressed="${k===form.palette}" style="background:${p[1]}">${k===form.palette?icon('check'):''}</button>`).join('')}</div></div>
     <label class="field">提交后显示<textarea data-field="thanks" maxlength="200" rows="2" placeholder="谢谢你的回答！">${esc(form.thanks)}</textarea></label>`;
 }
-function questionFields(q,i,count) {
+function questionFields(q,i,questions) {
+  const count=questions.length;
+  const sources=questions.slice(0,i).map((item,n)=>({item,n})).filter(({item})=>item.type==='rating');
   return `<div class="pair qtitle">
       <div class="section-title"><span class="lighticon">${i+1}</span><h2>编辑问题</h2></div>
       <div class="actions">
@@ -33,6 +35,13 @@ function questionFields(q,i,count) {
       </div>`).join('')}
       <button class="btn bare accent add-option" data-act="option" ${q.options.length>=12?'disabled':''}>${icon('plus',16)}添加选项</button></div>`:
       `<div class="note">${q.type==='rating'?'1 至 5 星。统计每个分值的分布和平均评分。':q.type==='nps'?'0 至 10 分。9 至 10 分为推荐者，7 至 8 分为中立者，0 至 6 分为贬损者。':'每份回答最多输入 2,000 个字符。'}</div>`}
+    ${sources.length?`<label class="field">显示条件<select id="branch-source">
+      <option value="">始终显示</option>
+      ${sources.map(({item,n})=>`<option value="${item.id}" ${q.showIf?.source===item.id?'selected':''}>第 ${n+1} 题 · ${esc(item.prompt||'未命名评分')}</option>`).join('')}
+    </select></label>
+    ${q.showIf?`<label class="field">前题评分低于<select id="branch-limit">
+      ${[2,3,4,5].map(n=>`<option value="${n}" ${n===q.showIf.below?'selected':''}>${n} 星</option>`).join('')}
+    </select></label><p class="note">前题未答或达到阈值时跳过本题。必填要求只在本题显示时生效。</p>`:''}`:''}
     <label class="required"><input type="checkbox" data-field="required" ${q.required?'checked':''}><span></span>本题必填</label>`;
 }
 
@@ -82,13 +91,13 @@ export function editor(survey,active) {
             <div class="hintline">问题 · ${qs.length}</div>
             ${qs.map((item,i)=>`<button class="outline-item" draggable="true" data-current="${i}" aria-pressed="${i===current}">
               <span class="grip">${icon('drag',15)}</span><span class="num">${i+1}</span>
-              <span class="q-label ellipsis">${esc(item.prompt||'未命名问题')}</span>${icon(item.type,15)}</button>`).join('')}
+              <span class="q-label ellipsis">${item.showIf?'↳ ':''}${esc(item.prompt||'未命名问题')}</span>${icon(item.type,15)}</button>`).join('')}
           </div>
           <button class="btn add-question" id="add" ${qs.length>=30?'disabled':''}>${icon('plus',17)}添加问题</button>
           <p class="small muted reorder-help">拖动题目可调整顺序</p>
         </nav>
         <div class="editing">
-          <section class="paper">${q?questionFields(q,current,qs.length):formFields(form)}</section>
+          <section class="paper">${q?questionFields(q,current,qs):formFields(form)}</section>
           ${!q?`<button id="toQuestion" class="btn primary">${qs.length?'编辑第一题':'添加第一题'}</button>`:''}
         </div>
         <aside class="live"><div class="pair"><h3>实时预览</h3><span class="small muted">${q?`第 ${current+1} 题`:'问卷信息'}</span></div>
@@ -120,6 +129,19 @@ export function editor(survey,active) {
         move(dragFrom,+el.dataset.current);dragFrom=null;
       };
     });
+    const hasChildren=()=>qs.some(item=>item.showIf?.source===q.id);
+    const warning='请先解除或更改引用这道评分题的显示条件。';
+    $('.paper').onchange=e=>{
+      const {id,value}=e.target;
+      if(saving || !q)return;
+      if(id==='branch-source'){
+        if(value)q.showIf={source:value,below:q.showIf?.below??3};
+        else delete q.showIf;
+        draw();$('#branch-source').focus();
+      }else if(id==='branch-limit'){
+        q.showIf.below=Number(value);labelState();
+      }
+    };
     $('.paper').oninput=e=>{
       const target=e.target;
       if (target.dataset.field) {
@@ -134,6 +156,7 @@ export function editor(survey,active) {
       if(d.palette){form.palette=d.palette;draw();return;}
       if(d.type) {
         if(q.type===d.type)return;
+        if(hasChildren())return toast(warning);
         const change=()=>{
           const old=choice(q.type);
           q.type=d.type;
@@ -154,7 +177,9 @@ export function editor(survey,active) {
         case 'up':move(current,current-1); break;
         case 'down':move(current,current+1);break;
         case 'clone':qs.splice(current+1,0,{...structuredClone(q),id:uid()});current++;draw();break;
-        case 'delete':confirmAction('删除这道题？','编辑稿会移除此题。已有版本的答卷仍会保留。','删除',()=>{
+        case 'delete':
+          if(hasChildren())return toast(warning);
+          confirmAction('删除这道题？','编辑稿会移除此题。已有版本的答卷仍会保留。','删除',()=>{
           qs.splice(current,1);current=Math.min(current,qs.length-1);draw();
         },true);break;
       }
@@ -173,7 +198,12 @@ export function editor(survey,active) {
   function move(from,to) {
     const qs=form.questions;
     if(to<0||to>=qs.length)return;
-    qs.splice(to,0,qs.splice(from,1)[0]);
+    const order=qs.slice();
+    order.splice(to,0,order.splice(from,1)[0]);
+    if(order.some((item,i)=>item.showIf && !order.slice(0,i).some(q=>q.id===item.showIf.source))){
+      toast('追问必须排在它引用的评分题之后。');return;
+    }
+    form.questions=order;
     current=to;draw();
   }
   function valid() {

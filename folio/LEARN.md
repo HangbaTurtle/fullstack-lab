@@ -57,6 +57,27 @@ node --test --test-name-pattern="飞行中的保存" test/domain.test.mjs
 
 实现入口是 [public/review.js](public/review.js) 的 `evidenceRows` 与 `scanTerms`，以及 [public/app.js](public/app.js) 的 `toBlock`。想理解输入如何安全进入 DOM，可继续看 [public/view.js](public/view.js) 的 `h` 和 [public/paper.js](public/paper.js) 对 `textContent` 的使用。
 
+### 实验四 · 断线发生在提交之前还是之后
+
+使用 [恢复测试](test/recovery.test.mjs) 的内存库和虚构简历。在 folio 目录运行以下命令。
+
+```powershell
+node --test test/recovery.test.mjs
+```
+
+先读 `fixture` 的网络适配器，观察 `beforeWrite` 和 `afterCommit` 的触发位置，再读 [控制器](public/app.js) 创建 `SaveQueue` 时传入的写入函数。假设本地从 v1 编辑到“第一次修改”，发送后又输入“第二次修改”。
+
+| 服务端回读 | 控制器应做什么 | 可观察证据 |
+|---|---|---|
+| 同一 ID 的 v2，内容等于发出的快照 | 确认第一批，继续发送第二批 | 最终 v3，历史 v2 是第一次修改，v1 是原始稿 |
+| 同一 ID 的 v2，内容是另一窗口的修改 | 停止保存并提示冲突 | 本地稿仍可下载，远端保持 v2 |
+| 回读已是 v3 | 不推断中间编辑属于谁，停止自动写入 | 另一窗口的 v3 保留，本地可以另存副本 |
+| 回读也断网 | 保持未确认，等待重试 | 不切换到导入稿，仍能导出当前内容 |
+
+**自己改一次判断。** 在练习副本中临时去掉快照内容相等的条件，仅保留 ID 和版本判断。运行 `node --test --test-name-pattern="恰好是下一版本" test/recovery.test.mjs`，观察哪一份修改被误报为已保存。恢复条件并重新运行。试着解释为什么要与发送时的快照比较，若改用编辑器里的最新值，连续输入时会出现什么误判。
+
+**文件往返验收。** 在内存模式下用虚构姓名，隐藏一个模块，在简介写“可见正文”。分别导出完整备份和展示稿，再导入两份文件。简历库应新增两份 v1，均无历史。完整稿能重新显示隐藏模块，展示稿中该模块已移除，简介仍有“可见正文”。这也是分享前需要复查正文的原因。
+
 ## 改造成自己的作品
 
 ### 作业 A · 给一次投递打标签

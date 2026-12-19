@@ -12,11 +12,19 @@ export function summarize(deals) {
     wins:won.length, closed, rate:closed ? Math.round(100*won.length/closed)+'%' : '—'}
 }
 // A transparent work queue. The next actionable date beats the size of a quote.
+function earlierTask(a,b) {
+  // Compare validated ISO dates, leaving undated tasks behind all dated ones.
+  if (a.dueDate !== b.dueDate) {
+    if (!a.dueDate || !b.dueDate) return Boolean(a.dueDate)
+    return a.dueDate < b.dueDate
+  }
+  return a.createdAt === b.createdAt ? a.id < b.id : a.createdAt < b.createdAt
+}
 export function prioritize(deals,tasks,today = localDay()) {
   const earliest = new Map()
   for (const t of tasks.filter(t=>!t.done)) {
     const before=earliest.get(t.dealId)
-    if (!before || delta(t.dueDate,today)<delta(before.dueDate,today)) earliest.set(t.dealId,t)
+    if (!before || earlierTask(t,before)) earliest.set(t.dealId,t)
   }
   return deals.filter(openDeal).map(d=>{
     const task=earliest.get(d.id)

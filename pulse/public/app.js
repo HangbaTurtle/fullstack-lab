@@ -117,9 +117,10 @@ function renderHome(items) {
         ${s.count===0?option('delete','remove','删除问卷',true):''}
       </div>`);
       btn.setAttribute('aria-expanded','true');
+      if(e.detail===0) article.querySelector('.popup > :first-child')?.focus();
       return;
     }
-    closeMenu();
+    closeMenu(true);
     const base='/api/surveys/'+s.id;
     const mutate=async(op)=>{
       await api(base+(op==='delete'?'':'/'+op),op==='delete'?'DELETE':'POST',{rev:s.rev});
@@ -145,13 +146,19 @@ function renderHome(items) {
     }
   };
 }
-function closeMenu() {
+function closeMenu(restore=false) {
+  const button=$('[data-action="more"][aria-expanded="true"]');
+  if(!button) return;
   $('.popup')?.remove();
-  $('[aria-expanded="true"]')?.setAttribute('aria-expanded','false');
+  button.setAttribute('aria-expanded','false');
+  if(restore) button.focus();
 }
+document.addEventListener('focusin',e=>{
+  if(!e.target.closest('.popup,[data-action="more"][aria-expanded="true"]')) closeMenu();
+});
 document.addEventListener('click',e=>{if(!e.target.closest('[data-action="more"]'))closeMenu();});
 window.addEventListener('keydown',e=>{
-  if (e.key==='Escape')closeMenu();
+  if (e.key==='Escape')closeMenu(true);
   if (saveKey && (e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='s' && !$('#modal').open) {
     e.preventDefault();saveKey();
   }

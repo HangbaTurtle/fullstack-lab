@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {defaultSchedule,getService,listFree,HOST,MIN} from '../slotly/lib/calendar.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
@@ -16,6 +17,8 @@ function open(local=false) {
   runInNewContext(readFileSync(new URL('../showcase/main.js',import.meta.url),'utf8'),{document,location})
   return {
     sync:action=>querySelector('#pair').onclick({target:{closest(){return {dataset:{action}}}}}),
+    progress:()=>querySelector('#progress').textContent,
+    message:()=>querySelector('#message').textContent,
     hint:()=>querySelector('#hint').textContent,
     again:()=>querySelector('#again').onclick(),
     html:(s='#stage')=>querySelector(s).innerHTML,
@@ -62,10 +65,19 @@ test('看板移动后成交额同步，重置恢复初始数据',()=>{
   s.click(1);assert.match(s.html(),/48,600/)
   s.reset();assert.ok(!s.html().includes('48,600'))
 })
-test('增加会后留白会减少可预约时段',()=>{
+test('留白占用时间，展示页逐个起点与 Slotly 真实排程结果一致',()=>{
   const s=open();s.click(1,true)
-  s.click(30);assert.equal(s.html().split('可预约').length-1,1)
-  s.click(0);assert.equal(s.html().split('可预约').length-1,3)
+  const now=Date.parse('2026-12-21T09:00:00+08:00')
+  const start=now+300*MIN
+  for(const gap of [0,15,30]){
+    const actual=listFree({...defaultSchedule(),gap},getService('design'),now,HOST,
+      [{start,until:start+(30+gap)*MIN}]).slots
+      .filter(x=>x.date==='2026-12-21' && x.time>='14:00' && x.time<='15:00').map(x=>x.time)
+    assert.deepEqual(actual,gap===0?['14:30','15:00']:['15:00'])
+    s.click(gap)
+    const shown=[...s.html().matchAll(/<span>([0-9:]+)<\/span><b class="free">可预约/g)].map(m=>m[1])
+    assert.deepEqual(shown,actual)
+  }
 })
 test('新增答卷不影响历史版本',()=>{
   const s=open();s.click(2,true)
@@ -78,4 +90,40 @@ test('模拟点击只改变选中的渠道，恢复旧简历不会覆盖当前�
   assert.match(s.html(),/总计　13 次/);assert.match(s.html(),/技术社区　7/)
   s.click(4,true);s.click(0);assert.match(s.html(),/前端开发/)
   s.click(2);s.click(1);assert.match(s.html(),/全栈开发/);assert.match(s.html(),/已保存旧版副本/)
+})
+
+const scripts=[
+  ['flowcrm',[1,1],/36,000/,/48,600/],
+  ['slotly',[0,30],/15:00/,/14:30/],
+  ['pulse',[7,0],/3\.17/,/4\.20/],
+  ['orbit',[2,2],/14 次/,/3 次/],
+  ['folio',[0,2,1],/全栈开发/,/恢复为副本/]
+]
+scripts.forEach(([id,steps,result,intermediate],index)=>{
+  test(id+' 的现场任务逐步指引、完成和重置',()=>{
+    const s=open()
+    s.click(index,true)
+    assert.ok(s.html('#details').includes('node --test --test-name-pattern='+id+' integration/showcase.test.mjs'))
+    const first=s.message(), original=s.html()
+    steps.forEach((key,i)=>{
+      assert.equal(s.progress(),'第 '+(i+1)+' / '+steps.length+' 步')
+      s.click(key)
+      if(!i) assert.match(s.message(),intermediate)
+    })
+    assert.equal(s.progress(),'已完成 '+steps.length+' 步')
+    assert.match(s.message(),result)
+    s.reset()
+    assert.equal(s.message(),first)
+    assert.equal(s.html(),original)
+  })
+})
+test('偏离指定操作不误报成功，切换项目从头开始，已选中选项不推进',()=>{
+  const s=open()
+  s.click(0);s.click(1);s.click(1)
+  assert.equal(s.progress(),'自由探索')
+  s.click(1,true);s.click(15)
+  assert.equal(s.progress(),'第 1 / 2 步')
+  s.click(0,true)
+  assert.equal(s.progress(),'第 1 / 2 步')
+  assert.match(s.html(),/36,000/)
 })
